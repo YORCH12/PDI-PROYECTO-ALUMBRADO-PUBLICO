@@ -23,7 +23,7 @@ from ..exportacion import agregar_filas_csv, construir_vector, encabezado_compat
 from ..io_imagen import guardar_imagen, preparar_imagen  # noqa: E402
 from ..lote import EXTENSIONES, SUFIJO_RESULTADO, listar_imagenes  # noqa: E402
 from ..pipeline import leer_imagen, procesar_imagen  # noqa: E402
-from .tema import C, EQUIPO, ESTADOS, ETIQUETAS, ICONOS  # noqa: E402
+from .tema import C, EQUIPO, ESTADOS, ETIQUETAS, FUENTE, ICONOS  # noqa: E402
 
 
 TITULOS_PANELES = [
@@ -102,8 +102,8 @@ class App(tk.Tk):
     def __init__(self, rutas_iniciales=None):
         super().__init__()
         self.title("Diagnóstico de alumbrado público nocturno")
-        self.geometry("1360x860")
-        self.minsize(1100, 700)
+        self.geometry("1400x900")
+        self.minsize(1150, 820)
         self.configure(bg=C["bg"])
 
         # Cada elemento: ruta, nombre, img (original), vista (preparada), roi, res.
@@ -135,42 +135,59 @@ class App(tk.Tk):
     def _estilos(self):
         s = ttk.Style(self)
         s.theme_use("clam")
-        s.configure("TNotebook", background=C["bg"], borderwidth=0)
-        s.configure("TNotebook.Tab", background=C["panel"], foreground=C["claro"],
-                    padding=(16, 7), borderwidth=0, font=("Segoe UI", 10, "bold"))
+        s.configure(".", background=C["bg"], foreground=C["texto"], font=(FUENTE, 11),
+                    bordercolor=C["borde"], lightcolor=C["panel2"], darkcolor=C["panel2"])
+        s.configure("TNotebook", background=C["bg"], borderwidth=0, tabmargins=(0, 0, 0, 0))
+        s.configure("TNotebook.Tab", background=C["panel"], foreground=C["tenue"],
+                    padding=(16, 8), borderwidth=0, font=(FUENTE, 11, "bold"))
         s.map("TNotebook.Tab",
-              background=[("selected", C["acento"])],
-              foreground=[("selected", "#FFFFFF")])
+              background=[("selected", C["panel2"]), ("active", C["panel2"])],
+              foreground=[("selected", C["texto"]), ("active", C["texto"])],
+              lightcolor=[("selected", C["acento"])])
         s.configure("Treeview", background=C["panel"], fieldbackground=C["panel"],
-                    foreground=C["texto"], rowheight=28, borderwidth=0, font=("Segoe UI", 10))
+                    foreground=C["texto"], rowheight=28, borderwidth=0, font=(FUENTE, 11))
         s.configure("Treeview.Heading", background=C["panel2"], foreground=C["claro"],
-                    font=("Segoe UI", 10, "bold"), borderwidth=0)
-        s.map("Treeview", background=[("selected", C["borde"])])
-        s.configure("Horizontal.TScale", background=C["panel"], troughcolor=C["panel2"])
+                    font=(FUENTE, 11, "bold"), borderwidth=0, relief="flat")
+        s.map("Treeview", background=[("selected", C["acento"])],
+              foreground=[("selected", "#FFFFFF")])
+        s.map("Treeview.Heading", background=[("active", C["borde"])])
+        s.configure("Horizontal.TScale", background=C["panel"], troughcolor=C["panel2"],
+                    bordercolor=C["borde"], lightcolor=C["borde"], darkcolor=C["borde"])
+        s.map("Horizontal.TScale", background=[("active", C["borde"])])
+        s.configure("Vertical.TScrollbar", background=C["panel2"], troughcolor=C["panel"],
+                    bordercolor=C["panel"], arrowcolor=C["tenue"], lightcolor=C["panel2"],
+                    darkcolor=C["panel2"])
+        s.map("Vertical.TScrollbar", background=[("active", C["borde"])])
         s.configure("Horizontal.TProgressbar", background=C["acento"], troughcolor=C["panel2"],
                     bordercolor=C["panel"], lightcolor=C["acento"], darkcolor=C["acento"])
 
     def _header(self):
-        h = tk.Frame(self, bg=C["panel"], height=64)
+        h = tk.Frame(self, bg=C["panel"], height=62)
         h.pack(fill="x")
         h.pack_propagate(False)
-        tk.Frame(h, bg=C["acento"], width=6).pack(side="left", fill="y")
+        tk.Frame(h, bg=C["acento"], width=4).pack(side="left", fill="y")
         caja = tk.Frame(h, bg=C["panel"])
         caja.pack(side="left", padx=18)
         tk.Label(caja, text="Diagnóstico de alumbrado público nocturno", bg=C["panel"],
-                 fg=C["texto"], font=("Segoe UI", 17, "bold")).pack(anchor="w", pady=(8, 0))
+                 fg=C["texto"], font=(FUENTE, 18, "bold")).pack(anchor="w", pady=(8, 0))
         tk.Label(caja, text="CIELAB · Otsu multinivel · Top-hat · Morfología · Watershed",
-                 bg=C["panel"], fg=C["claro"], font=("Segoe UI", 10)).pack(anchor="w")
+                 bg=C["panel"], fg=C["tenue"], font=(FUENTE, 11)).pack(anchor="w")
+        tk.Frame(self, bg=C["borde"], height=1).pack(fill="x")
 
-    def _boton(self, padre, texto, comando, primario=False, **grid):
+    def _crear_boton(self, padre, texto, comando, primario=False):
+        """Boton plano hecho con Label: en macOS tk.Button ignora el color de fondo."""
         bg = C["acento"] if primario else C["panel2"]
         hover = C["acento_h"] if primario else C["borde"]
-        b = tk.Button(padre, text=texto, command=comando, bg=bg, fg="#FFFFFF",
-                      activebackground=hover, activeforeground="#FFFFFF", relief="flat",
-                      bd=0, cursor="hand2", font=("Segoe UI", 10, "bold"), pady=7,
-                      highlightthickness=0)
+        b = tk.Label(padre, text=texto, bg=bg, fg="#FFFFFF" if primario else C["texto"],
+                     font=(FUENTE, 11, "bold"), pady=8, padx=10, cursor="hand2",
+                     highlightthickness=1, highlightbackground=C["borde"])
         b.bind("<Enter>", lambda e: b.configure(bg=hover))
         b.bind("<Leave>", lambda e: b.configure(bg=bg))
+        b.bind("<ButtonRelease-1>", lambda e: comando())
+        return b
+
+    def _boton(self, padre, texto, comando, primario=False, **grid):
+        b = self._crear_boton(padre, texto, comando, primario)
         if grid:
             b.grid(sticky="ew", padx=3, pady=3, **grid)
         else:
@@ -179,27 +196,28 @@ class App(tk.Tk):
 
     def _titulo(self, padre, texto):
         tk.Label(padre, text=texto, bg=C["panel"], fg=C["tenue"],
-                 font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(10, 3))
+                 font=(FUENTE, 10, "bold")).pack(anchor="w", padx=14, pady=(14, 4))
 
     def _slider(self, padre, texto, variable, minimo, maximo, decimales=0):
         fila = tk.Frame(padre, bg=C["panel"])
-        fila.pack(fill="x", padx=14)
-        tk.Label(fila, text=texto, bg=C["panel"], fg=C["tenue"],
-                 font=("Segoe UI", 8, "bold")).pack(side="left")
+        fila.pack(fill="x", padx=14, pady=(4, 0))
+        tk.Label(fila, text=texto, bg=C["panel"], fg=C["claro"],
+                 font=(FUENTE, 10)).pack(side="left")
         formato = "{:.%df}" % decimales
         etiqueta = tk.Label(fila, text=formato.format(variable.get()), bg=C["panel"],
-                            fg=C["texto"], font=("Segoe UI", 9, "bold"))
+                            fg=C["texto"], font=(FUENTE, 10, "bold"))
         etiqueta.pack(side="right")
         ttk.Scale(padre, from_=minimo, to=maximo, variable=variable, orient="horizontal",
                   command=lambda v: etiqueta.config(text=formato.format(float(v)))
-                  ).pack(fill="x", padx=14, pady=(0, 2))
+                  ).pack(fill="x", padx=14, pady=(2, 2))
         self._sliders.append((variable, etiqueta, formato))
 
     def _cuerpo(self):
         cuerpo = tk.Frame(self, bg=C["bg"])
         cuerpo.pack(fill="both", expand=True, padx=12, pady=10)
 
-        lat = tk.Frame(cuerpo, bg=C["panel"], width=290)
+        lat = tk.Frame(cuerpo, bg=C["panel"], width=330,
+                       highlightthickness=1, highlightbackground=C["borde"])
         lat.pack(side="left", fill="y")
         lat.pack_propagate(False)
 
@@ -207,29 +225,30 @@ class App(tk.Tk):
         self._titulo(lat, "IMÁGENES")
         botones = tk.Frame(lat, bg=C["panel"])
         botones.pack(fill="x", padx=11)
-        botones.columnconfigure((0, 1), weight=1)
-        self._boton(botones, "📂 Agregar imágenes", self.agregar_imagenes, primario=True, row=0, column=0)
-        self._boton(botones, "🗂 Agregar carpeta", self.agregar_carpeta, primario=True, row=0, column=1)
+        botones.columnconfigure((0, 1), weight=1, uniform="col")
+        self._boton(botones, "Agregar imágenes", self.agregar_imagenes, primario=True, row=0, column=0)
+        self._boton(botones, "Agregar carpeta", self.agregar_carpeta, primario=True, row=0, column=1)
 
-        marco_lista = tk.Frame(lat, bg=C["panel"])
-        marco_lista.pack(fill="x", padx=14, pady=(4, 2))
+        marco_lista = tk.Frame(lat, bg=C["panel2"], highlightthickness=1,
+                               highlightbackground=C["borde"])
+        marco_lista.pack(fill="x", padx=14, pady=(6, 4))
         self.lista = tk.Listbox(
-            marco_lista, height=8, bg=C["panel2"], fg=C["texto"], selectbackground=C["acento"],
-            selectforeground="#FFFFFF", highlightthickness=0, bd=0, font=("Segoe UI", 10),
+            marco_lista, height=6, bg=C["panel2"], fg=C["texto"], selectbackground=C["acento"],
+            selectforeground="#FFFFFF", highlightthickness=0, bd=0, font=(FUENTE, 11),
             activestyle="none", exportselection=False)
         barra = ttk.Scrollbar(marco_lista, orient="vertical", command=self.lista.yview)
         self.lista.configure(yscrollcommand=barra.set)
-        self.lista.pack(side="left", fill="both", expand=True)
+        self.lista.pack(side="left", fill="both", expand=True, padx=(6, 0), pady=4)
         barra.pack(side="right", fill="y")
         self.lista.bind("<<ListboxSelect>>", lambda e: self._al_seleccionar())
 
         acciones = tk.Frame(lat, bg=C["panel"])
         acciones.pack(fill="x", padx=11)
-        acciones.columnconfigure((0, 1), weight=1)
-        self._boton(acciones, "⚙ Diagnosticar", self.diagnosticar_actual, row=0, column=0)
-        self._boton(acciones, "⚙ Diagnosticar todas", self.diagnosticar_todas, row=0, column=1)
-        self._boton(acciones, "✕ Quitar", self.quitar_imagen, row=1, column=0)
-        self._boton(acciones, "🧹 Limpiar lista", self.limpiar_lista, row=1, column=1)
+        acciones.columnconfigure((0, 1), weight=1, uniform="col")
+        self._boton(acciones, "Diagnosticar", self.diagnosticar_actual, row=0, column=0)
+        self._boton(acciones, "Diagnosticar todas", self.diagnosticar_todas, row=0, column=1)
+        self._boton(acciones, "Quitar", self.quitar_imagen, row=1, column=0)
+        self._boton(acciones, "Limpiar lista", self.limpiar_lista, row=1, column=1)
 
         # --- parametros ---
         self._titulo(lat, "PARÁMETROS")
@@ -238,23 +257,27 @@ class App(tk.Tk):
         self._slider(lat, "Sigma de suavizado", self.sigma_var, 0.5, 5.0, decimales=2)
         self._slider(lat, "Cobertura oscura parcial (%)", self.cobertura_var, 5.0, 50.0, decimales=1)
         self._slider(lat, "Distancia máx. a luminaria (px)", self.distancia_var, 40, 400)
-        self._boton(lat, "↺ Restaurar valores", self.restaurar_parametros)
+        restaurar = tk.Frame(lat, bg=C["panel"])
+        restaurar.pack(fill="x", padx=11, pady=(6, 0))
+        restaurar.columnconfigure(0, weight=1)
+        self._boton(restaurar, "Restaurar valores", self.restaurar_parametros, row=0, column=0)
 
         # --- exportar ---
         self._titulo(lat, "EXPORTAR")
         exportar = tk.Frame(lat, bg=C["panel"])
         exportar.pack(fill="x", padx=11)
-        exportar.columnconfigure((0, 1), weight=1)
-        self._boton(exportar, "📄 CSV", self.exportar_csv, row=0, column=0)
-        self._boton(exportar, "💾 Mapas de riesgo", self.guardar_resultados, row=0, column=1)
+        exportar.columnconfigure((0, 1), weight=1, uniform="col")
+        self._boton(exportar, "Exportar CSV", self.exportar_csv, row=0, column=0)
+        self._boton(exportar, "Mapas de riesgo", self.guardar_resultados, row=0, column=1)
 
         # --- estado ---
-        self.lbl_estado = tk.Label(lat, text="—", bg=C["panel2"], fg=C["claro"],
-                                   font=("Segoe UI", 11, "bold"), pady=10, wraplength=250)
-        self.lbl_estado.pack(fill="x", padx=14, pady=(12, 4))
-        self.lbl_info = tk.Label(lat, text="Agrega imágenes nocturnas\npara comenzar.",
-                                 bg=C["panel"], fg=C["tenue"], font=("Segoe UI", 9),
-                                 justify="left", wraplength=260)
+        self.lbl_estado = tk.Label(lat, text="Sin imagen", bg=C["panel2"], fg=C["claro"],
+                                   font=(FUENTE, 12, "bold"), pady=10, wraplength=290,
+                                   highlightthickness=1, highlightbackground=C["borde"])
+        self.lbl_estado.pack(fill="x", padx=14, pady=(16, 6))
+        self.lbl_info = tk.Label(lat, text="Agrega imágenes nocturnas para comenzar.",
+                                 bg=C["panel"], fg=C["tenue"], font=(FUENTE, 10),
+                                 justify="left", wraplength=295)
         self.lbl_info.pack(anchor="w", padx=14)
         self.progreso = ttk.Progressbar(lat, mode="determinate")
 
@@ -299,16 +322,15 @@ class App(tk.Tk):
         self.tabla.pack(fill="both", expand=True, padx=2, pady=2)
 
         barra_roi = tk.Frame(t_roi, bg=C["bg"])
-        barra_roi.pack(fill="x", pady=(4, 0))
-        tk.Label(barra_roi, bg=C["bg"], fg=C["claro"], font=("Segoe UI", 9), justify="left",
-                 text="Clic izquierdo: agregar vértice · Clic derecho o «Cerrar»: terminar polígono. "
-                      "Con ROI, el diagnóstico usa esa zona en lugar de la detección automática."
-                 ).pack(side="left", padx=6)
+        barra_roi.pack(fill="x", pady=(6, 2))
         for texto, comando in (("Limpiar ROI", self.limpiar_roi), ("Deshacer vértice", self.deshacer_vertice),
                                ("Cerrar polígono", self.cerrar_roi)):
-            tk.Button(barra_roi, text=texto, command=comando, bg=C["panel2"], fg="#FFFFFF",
-                      relief="flat", bd=0, padx=10, pady=4, highlightthickness=0,
-                      activebackground=C["borde"]).pack(side="right", padx=3)
+            self._crear_boton(barra_roi, texto, comando).pack(side="right", padx=3)
+        tk.Label(barra_roi, bg=C["bg"], fg=C["claro"], font=(FUENTE, 10), justify="left",
+                 wraplength=560,
+                 text="Clic izquierdo: agregar vértice. Clic derecho o «Cerrar polígono»: terminar. "
+                      "Con ROI, el diagnóstico usa esa zona en lugar de la detección automática."
+                 ).pack(side="left", padx=6)
         self.fig_roi = Figure(facecolor=C["bg"])
         self.ax_roi = self.fig_roi.add_subplot(111)
         self.cv_roi = FigureCanvasTkAgg(self.fig_roi, master=t_roi)
@@ -318,8 +340,9 @@ class App(tk.Tk):
     def _footer(self):
         f = tk.Frame(self, bg=C["panel"])
         f.pack(fill="x", side="bottom")
+        tk.Frame(f, bg=C["borde"], height=1).pack(fill="x")
         tk.Label(f, text=EQUIPO, bg=C["panel"], fg=C["tenue"],
-                 font=("Segoe UI", 8)).pack(pady=5)
+                 font=(FUENTE, 10)).pack(pady=5)
 
     # ================= dibujo =================
     def _estilo_ax(self, ax, titulo):
@@ -362,7 +385,7 @@ class App(tk.Tk):
             ax.set_yticks([])
         hist = datos["hist"]
         a[2].plot(hist, color=C["acento_h"], linewidth=1.4)
-        a[2].fill_between(range(256), hist, color=C["acento"], alpha=0.35)
+        a[2].fill_between(range(256), hist, color=C["acento"], alpha=0.45)
         for u in datos["umbrales"]:
             a[2].axvline(u, color=C["parcial"], linewidth=1, linestyle="--")
         a[2].tick_params(colors=C["tenue"], labelsize=8)
@@ -383,7 +406,8 @@ class App(tk.Tk):
             Patch(facecolor="none", edgecolor="white", label="Límite zona transitable"),
             Patch(facecolor="none", edgecolor="cyan", label="Luminaria candidata"),
         ]
-        self.ax2.legend(handles=leyenda, loc="lower right", fontsize=8, framealpha=0.8)
+        self.ax2.legend(handles=leyenda, loc="lower right", fontsize=8, framealpha=0.9,
+                        facecolor=C["panel2"], edgecolor=C["borde"], labelcolor=C["texto"])
         self.fig2.tight_layout(pad=1.5)
         self.cv2.draw()
 
@@ -415,8 +439,8 @@ class App(tk.Tk):
     def _actualizar_estado(self, item):
         res = item["res"] if item else None
         if item is None:
-            self.lbl_estado.config(text="—", fg=C["claro"])
-            self.lbl_info.config(text="Agrega imágenes nocturnas\npara comenzar.")
+            self.lbl_estado.config(text="Sin imagen", fg=C["claro"])
+            self.lbl_info.config(text="Agrega imágenes nocturnas para comenzar.")
             return
         h, w = item["img"].shape[:2]
         roi = "con ROI" if item["roi"] is not None else "zona automática"
@@ -442,7 +466,9 @@ class App(tk.Tk):
         self.resumen.delete(*self.resumen.get_children())
         for indice, item in enumerate(self.items):
             estado = item["res"]["vector"]["estado_alumbrado"] if item["res"] else None
-            self.lista.insert("end", f" {ICONOS.get(estado, '·')}  {item['nombre']}")
+            self.lista.insert("end", f" {item['nombre']}  ·  {ICONOS.get(estado, 'pendiente')}")
+            color = ESTADOS[estado][1] if estado in ESTADOS else "tenue"
+            self.lista.itemconfig("end", fg=C[color])
             if item["res"]:
                 v = item["res"]["vector"]
                 valores = (ESTADOS.get(estado, (estado,))[0], v["porcentaje_zona_transitable"],

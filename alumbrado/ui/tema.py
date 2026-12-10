@@ -1,27 +1,37 @@
-"""Colores, textos fijos y etiquetas legibles de la interfaz."""
+"""Colores, fuentes, textos fijos y etiquetas legibles de la interfaz."""
+import sys
 
+# Tema oscuro: fondo negro, paneles gris casi negro, un solo acento azul apagado.
 C = {
-    "bg": "#07142B",        # fondo general
-    "panel": "#0E2447",     # tarjetas / barra lateral
-    "panel2": "#14325F",    # elementos elevados
-    "borde": "#1F4A85",
-    "acento": "#2F8CFF",
-    "acento_h": "#5AA6FF",
-    "claro": "#9CC9FF",
-    "texto": "#E8F1FF",
-    "tenue": "#7F9CC4",
-    "ok": "#3DDC97",
-    "parcial": "#FFC857",
-    "falla": "#FF6B6B",
+    "bg": "#000000",        # fondo general
+    "panel": "#0D0D0F",     # barra lateral / cabecera
+    "panel2": "#18181B",    # botones, listas, campos
+    "borde": "#2A2A2E",     # separadores / hover de botones secundarios
+    "acento": "#1D4ED8",    # boton primario / pestaña activa
+    "acento_h": "#2563EB",  # hover del primario
+    "claro": "#A1A1AA",     # titulos de graficas
+    "texto": "#E4E4E7",     # texto principal
+    "tenue": "#71717A",     # texto secundario
+    "ok": "#22C55E",
+    "parcial": "#EAB308",
+    "falla": "#EF4444",
 }
 
-# Icono corto para la lista de imagenes.
+# Fuente disponible en cada sistema (Segoe UI no existe en macOS).
+if sys.platform == "darwin":
+    FUENTE = "Helvetica Neue"
+elif sys.platform.startswith("win"):
+    FUENTE = "Segoe UI"
+else:
+    FUENTE = "DejaVu Sans"
+
+# Etiqueta corta del estado para la lista de imagenes.
 ICONOS = {
-    None: "·",
-    "ILUMINACION_ADECUADA": "✔",
-    "ILUMINACION_PARCIAL": "◐",
-    "FALLA_ALUMBRADO_DETECTADA": "⚠",
-    "INDETERMINADO": "?",
+    None: "pendiente",
+    "ILUMINACION_ADECUADA": "adecuada",
+    "ILUMINACION_PARCIAL": "parcial",
+    "FALLA_ALUMBRADO_DETECTADA": "falla",
+    "INDETERMINADO": "indeterminado",
 }
 
 EQUIPO = ("Equipo 5 \n"
@@ -30,10 +40,10 @@ EQUIPO = ("Equipo 5 \n"
 
 # Texto y color del recuadro de diagnostico para cada estado del pipeline.
 ESTADOS = {
-    "ILUMINACION_ADECUADA": ("✔ ILUMINACIÓN ADECUADA", "ok"),
-    "ILUMINACION_PARCIAL": ("◐ ILUMINACIÓN PARCIAL", "parcial"),
-    "FALLA_ALUMBRADO_DETECTADA": ("⚠ FALLA DE ALUMBRADO DETECTADA", "falla"),
-    "INDETERMINADO": ("? INDETERMINADO", "tenue"),
+    "ILUMINACION_ADECUADA": ("ILUMINACIÓN ADECUADA", "ok"),
+    "ILUMINACION_PARCIAL": ("ILUMINACIÓN PARCIAL", "parcial"),
+    "FALLA_ALUMBRADO_DETECTADA": ("FALLA DE ALUMBRADO", "falla"),
+    "INDETERMINADO": ("INDETERMINADO", "tenue"),
 }
 
 ETIQUETAS = {
