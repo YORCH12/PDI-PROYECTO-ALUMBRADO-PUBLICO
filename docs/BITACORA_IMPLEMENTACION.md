@@ -130,3 +130,118 @@
 - **UI:** varias imágenes o carpeta, ROI por clics, diagnóstico por lote con progreso, resumen, exportación de CSV y mapas.
 - **Entorno:** Python 3.14 / Tk 9.1. El Tk 8.5 del Python de Apple no funciona en este macOS.
 - **Pruebas:** 22/22 PASS.
+
+## Paso 11 — Rediseño visual de la interfaz
+
+- **Paso:** legibilidad y tema oscuro de la interfaz gráfica.
+- **Archivos:** [alumbrado/ui/app.py](../alumbrado/ui/app.py), [alumbrado/ui/tema.py](../alumbrado/ui/tema.py), [README.md](../README.md).
+- **Problema encontrado:** en macOS, el texto de los botones no se leía. `tk.Button` ignora `bg` en macOS y dibuja el botón nativo claro, así que el texto blanco quedaba sobre fondo blanco. Además, la fuente «Segoe UI» no existe en macOS, así que Tk la sustituía por otra con medidas distintas y algunas etiquetas («Agregar imágenes», «Agregar carpeta») se cortaban.
+- **Decisiones tomadas:**
+  - Los botones se reemplazaron por etiquetas (`tk.Label`) con clic y cambio de color al pasar el mouse. Respetan el color de fondo en macOS, Windows y Linux.
+  - Se eliminaron los emojis de botones y estados. Los estados se muestran como texto: «ILUMINACIÓN ADECUADA», «ILUMINACIÓN PARCIAL», «FALLA DE ALUMBRADO», «INDETERMINADO».
+  - La lista de imágenes muestra el estado como texto de color: verde adecuada, amarillo parcial, rojo falla, gris indeterminado o pendiente.
+  - La fuente se elige según el sistema operativo: Helvetica Neue en macOS, Segoe UI en Windows y DejaVu Sans en Linux. Se aumentó a 10–11 pt.
+- **Parámetros visuales (tema):**
+
+  | Elemento | Color |
+  |---|---|
+  | Fondo general | `#000000` |
+  | Barra lateral / cabecera | `#0D0D0F` |
+  | Botones, listas y campos | `#18181B` |
+  | Bordes y separadores | `#2A2A2E` |
+  | Acento (botón primario, selección) | `#1D4ED8` |
+  | Texto principal / secundario | `#E4E4E7` / `#71717A` |
+  | Estados | adecuada `#22C55E`, parcial `#EAB308`, falla `#EF4444` |
+
+- **Ajustes de distribución:**
+  - La barra lateral pasó de 290 a 330 px y sus botones se acomodan en columnas de igual ancho.
+  - La lista de imágenes muestra 6 filas.
+  - La ventana mide 1400×900 (mínimo 1150×820).
+  - Las pestañas, tablas, barras de desplazamiento, sliders, barra de progreso y la leyenda del mapa de riesgo usan el mismo tema oscuro.
+- **Sin cambios funcionales:** el pipeline, los parámetros por defecto, el vector CSV y las acciones de la interfaz (agregar, diagnosticar, ROI, exportar) no cambiaron.
+- **Resultado:** pendiente de confirmar visualmente en la ventana real. Las pruebas sintéticas no se re-ejecutaron después de este cambio, que solo afecta a la presentación.
+
+## Paso 12 — Documentación: manual de usuario
+
+- **Paso:** redactar el manual de usuario y la descripción del procedimiento.
+- **Archivos:** [README.md](../README.md) (secciones «Qué hace», «Manual de usuario rápido», «Interfaz gráfica (referencia completa)» y «Procedimiento (pipeline)») y esta bitácora.
+- **Decisión:** el README es la versión de referencia del manual. Aquí se copia para que la bitácora quede completa por sí sola; si el manual cambia, primero se actualiza el README.
+
+### Manual de usuario
+
+**Instalación (una sola vez).** Requiere Python 3.10 o superior con Tk 8.6 o superior. En macOS no sirve el Python 3.9 de Apple; usa el de Homebrew o el de python.org.
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+**1. Abrir el programa**
+
+```bash
+source venv/bin/activate
+python main.py                 # ventana vacía
+python main.py imagenes/       # ventana con las fotos ya cargadas
+```
+
+**2. Diagnosticar fotos**
+
+1. Presiona **Agregar imágenes** o **Agregar carpeta**. Las fotos aparecen en la lista como `pendiente`.
+2. Presiona **Diagnosticar todas** o, con una foto seleccionada, **Diagnosticar**.
+3. Cada foto cambia de color en la lista: verde adecuada, amarillo parcial, rojo falla, gris indeterminado.
+4. El recuadro inferior de la barra lateral muestra el estado y los datos clave de la foto seleccionada.
+
+**3. Revisar resultados**
+
+- **Resumen:** tabla con todas las fotos. Doble clic abre una.
+- **Etapas:** los 6 pasos visuales, desde la original hasta las luminarias.
+- **Mapa de riesgo:** la foto con las zonas peligrosas marcadas y su leyenda.
+- **Características:** los 29 datos que se exportan al CSV.
+
+**4. Si la calle detectada no es correcta (ROI)**
+
+1. Abre la pestaña **Zona transitable (ROI)**.
+2. Marca el contorno de la calle con clics izquierdos. **Deshacer vértice** quita el último.
+3. Cierra el polígono con clic derecho, con doble clic o con **Cerrar polígono**. Hacen falta al menos 3 vértices.
+4. Vuelve a presionar **Diagnosticar**.
+
+**Limpiar ROI** regresa a la detección automática. Al dibujar o borrar una ROI, el diagnóstico anterior de esa foto se descarta.
+
+**5. Ajustar parámetros (opcional)**
+
+Mueve los sliders y vuelve a diagnosticar. **Restaurar valores** regresa a los valores de `alumbrado/config.py`.
+
+| Parámetro | Para qué sirve |
+|---|---|
+| Área mínima de luminaria (px) | Súbelo si aparecen demasiadas luminarias falsas. |
+| Apertura morfológica (px) | Elimina ruido antes de contar luminarias. |
+| Sigma de suavizado | Suavizado del brillo; más alto, menos ruido y menos detalle. |
+| Cobertura oscura parcial (%) | Bájalo si clasifica como «parcial» algo que debería ser falla. |
+| Distancia máx. a luminaria (px) | Distancia máxima aceptable de un punto de la calle a la luminaria más cercana. |
+
+**6. Guardar**
+
+- **Exportar CSV:** agrega una fila por cada foto diagnosticada. Rechaza archivos con columnas distintas, como los de la v1.
+- **Mapas de riesgo:** guarda las imágenes `*_resultado.png` en la carpeta que elijas.
+
+**Sin interfaz (muchas fotos a la vez)**
+
+```bash
+python main.py lote carpeta_fotos/
+```
+
+Deja el CSV en `resultados/resultados.csv` y los mapas en `resultados/mapas_riesgo/`.
+
+**Interpretación de los estados**
+
+| Estado | Significado |
+|---|---|
+| Iluminación adecuada | Poca zona oscura, luz pareja y luminarias suficientemente cerca. |
+| Iluminación parcial | Hay zonas oscuras o tenues, pero sin huecos grandes. |
+| Falla de alumbrado | Mucha zona oscura, huecos grandes o tramos sin luminaria. |
+| Indeterminado | No se encontró zona transitable, o la imagen es demasiado pequeña (menos de 32 px por lado). |
+
+> **Limitación:** los umbrales no están calibrados con fotos reales etiquetadas, así que el estado es una estimación. Si la calle no se detecta bien, dibuja una ROI para obtener un diagnóstico más confiable.
+
+- **Resultado:** manual disponible en el README y en esta bitácora.
