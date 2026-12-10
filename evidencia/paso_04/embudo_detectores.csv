@@ -1,0 +1,13 @@
+﻿imagen,metodo,componentes_brutos,tras_apertura,tras_area_min_max,tras_circularidad,tras_excentricidad,tras_contraste_local,dudosos_borde,finales
+arboles.jpg,top_hat,365,235,214,200,184,184,17,167
+arboles.jpg,maximos,865,501,120,120,120,120,1,119
+arboles.jpg,adaptativo,76,90,80,72,65,28,5,23
+edificio.jpg,top_hat,257,163,149,142,133,133,13,120
+edificio.jpg,maximos,536,269,88,88,87,87,1,86
+edificio.jpg,adaptativo,39,47,41,41,37,21,4,17
+rail.jpg,top_hat,269,121,121,116,105,104,6,98
+rail.jpg,maximos,611,119,115,115,115,115,1,114
+rail.jpg,adaptativo,34,51,49,47,39,31,5,26
+cuadradono.jpeg,top_hat,5,5,4,4,3,3,0,3
+cuadradono.jpeg,maximos,28,22,22,21,19,19,1,18
+cuadradono.jpeg,adaptativo,2,2,1,1,1,0,0,0

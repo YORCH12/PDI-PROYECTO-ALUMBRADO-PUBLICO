@@ -1,0 +1,132 @@
+# Bitacora de implementacion
+
+> **Nota (9 dic, reorganización):** esta bitácora registra el desarrollo paso a paso; las cifras de cada
+> sección corresponden al estado del código en ese momento. `config.py` y `pipeline.py` ahora viven en
+> `alumbrado/` (divididos por etapa) y los scripts generadores de `evidencia/` se retiraron. El estado
+> vigente y los resultados actuales están en la sección final y en
+> [AUDITORIA_Y_REORGANIZACION_2026-12-09.md](AUDITORIA_Y_REORGANIZACION_2026-12-09.md).
+
+## Paso 1 — Configuracion, estructura y entrada robusta
+
+- **Paso:** Configuracion centralizada y conversion de entrada.
+- **Archivos:** [config.py](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/config.py), [pipeline.py](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/pipeline.py).
+- **Parametros:** `w0=640`, `h0=480`, `max_lado=1600`, `min_lado=32`.
+- **Resultado:** Vacío, negro, blanco, 1x1, RGBA y escala de grises no lanzaron excepciones. Todas las imágenes válidas quedaron en `uint8` BGR; 1x1 recibió `imagen_menor_que_min_lado`.
+- **Problemas encontrados:** El esqueleto del pipeline conserva `INDETERMINADO` hasta completar las etapas.
+- **Decisiones tomadas:** Canal alfa compuesto sobre negro; escala de grises convertida a BGR; tamaño menor no se amplía.
+
+## Paso 2 — Luminancia absoluta y mapa de calor
+
+- **Paso:** Canal L CIELAB original, suavizado gaussiano escalado y mapa INFERNO.
+- **Archivos:** [pipeline.py](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/pipeline.py).
+- **Parametros:** `sigma_base=1.5`, referencia `640x480`, gamma visual `1.0`.
+- **Resultado:** arboles L suavizado 5–240 (sigma 1.4987); edificio 2–253 (sigma 1.5); rail 0–244 (sigma 1.2093); cuadradono 0–206 (sigma 0.375).
+- **Problemas encontrados:** La luminancia original contiene artificialmente 255 en tres fotos por saturación, pero L suavizado eliminó esa saturación en arboles/edificio/rail. `cuadradono` no alcanzó 255.
+- **Decisiones tomadas:** Gamma y CLAHE no modifican las métricas; el mapa INFERNO es exclusivamente visual.
+
+## Correccion del Punto de Control 1 — Metodos de deteccion
+
+- **Archivos:** [pipeline.py](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/pipeline.py), [config.py](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/config.py), [evidencia/paso_04/](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/evidencia/paso_04).
+- **Causa raiz top-hat:** el kernel previo de 5 px era menor que el halo a detectar y la resta se umbralizaba dos veces. La respuesta se saturaba a menudo o quedaba sin positivo. Se corrigio con kernel base 25 px, escalado con limites 25–61 px y umbral Otsu con fallback a respuesta positiva directa.
+- **Causa raiz maximos locales:** la ventana/dilatacion elegida encontraba planicies y unas pocas mesetas, mientras la apertura final eliminaba casi todas. Se corrigio usando prominencia `L - Gaussiano(L)` y dilatacion leve de los picos, con umbral Otsu y P35 solo si Otsu devuelve cero.
+- **Causa raiz adaptativo:** no habia bug de cero: la ventana local devolvia candidatos reales segun su propia respuesta. Sigue siendo el menor numero final en las fotos y la mejor prueba sintética, pero requiere exclusion posterior para calles y techos.
+- **Embudo real:** top-hat produjo 167/120/98 finales en arboles/edificio/rail; maximos produjo 119/86/114; adaptativo produjo 23/17/26.
+- **Union/interseccion:** union 226/171/154 componentes conexas en arboles/edificio/rail; interseccion de los tres metodos 7/2/5 componentes. La union mejora cobertura pero multiplicaria falsos positivos; la interseccion mejora precision a costa de recall.
+- **Decision propuesta:** no fijar todavia un unico detector sin exclusion. Provisionalmente conservar top-hat como base de recall y maximos como confirmacion secundaria; evaluar union/intersection despues del paso 5. La interseccion de top-hat y maximos es mas conservadora que una union.
+- **Cuantizacion:** los Otsu crudos fueron 50/96/149 (arboles), 35/90/152 (edificio), 36/86/152 (rail), 37/86/138 (cuadradono). Los finales fueron 47/93/149, 40/90/152, 40/88/152 y 41/88/138. El primer umbral mezcla ancla 45 y Otsu por promedio; el segundo mezcla ancla 90 y Otsu; el tercero es max(Otsu3, 90).
+
+## Correccion condicionada del Punto de Control 1
+
+- **Diff final de parametros:** [evidencia/paso_04/config_diff.txt](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/evidencia/paso_04/config_diff.txt).
+- **area_min_px_ref:** final 20 px² en 640×480 y escalado por s²; evita dependencias a resolución absoluta sin ajustarse al tamaño de los tres círculos sintéticos.
+- **circularidad_min/excentricidad_max:** final 0.20/0.95; conservan halos reales deformados y descartan formas extremas.
+- **contraste_local_min:** final 5 niveles L sobre vecindario local; evita puntos débiles sin forzar luminancia absoluta.
+- **prominencia_minima:** final 8 niveles; complementa máximos locales para que no dependa solo de dilatación circular.
+- **top_hat_kernel_base:** final 25 px escalado 25–61 px; reemplaza el kernel previo 31 px sin optimizar exclusivamente la prueba sintética.
+
+## Correcion de embudo y top-hat
+
+- La ejecucion previa mostraba rail en 98 en un resumen y 99 en otro; el valor reproducible posterior al arreglo del maximo es 98 finales. La discrepancia provenia de resultados almacenados antes de la ultima correccion del umbral top-hat y no de una doble apertura.
+- En adaptativo, la apertura puede aumentar el numero de componentes porque transforma la mascara binaria antes de connectedComponentsWithStats y puede separar fragmentos conectados por apertura en direcciones estrechas. Por ello los componentes brutos no tienen que ser siempre >= tras_apertura.
+- Los blobs de máximos locales reciben ahora prominencia minima: arboles queda en 119 finales, edificio 86 y rail 114. La circularidad y excentricidad siguen presentes, pero ya no son los únicos filtros discriminantes.
+- Conteos finales actuales top-hat ∩ máximos: arboles 62, edificio 39, rail 68, cuadradono 2.
+- Conteos finales actuales top-hat ∪ máximos: arboles 224, edificio 167, rail 143, cuadradono 19.
+
+## Cuantizacion D
+
+- La cuantizacion es una heuristica promediada: U1=(Otsu1+45)/2, U2=(Otsu2+90)/2 y U3=max(Otsu3,90).
+- Los umbrales no son aprendizaje ni percentiles puros: permiten anclas absolutas sin dejar que una escena uniforme produzca siempre 20% oscuro.
+- Cuadradono tiene 72×40 y se conserva como prueba mínima; sus cortes Otsu no son representativos del dataset y no deben calibrar por sí solos.
+
+## Paso 5 — Exclusión por naturaleza
+
+- Se implemento combinación ponderada de vegetacion y techo:
+  - Vegetacion: 55% pista LAB/HSV verde + 45% desviación local finamente variable.
+  - Techo: 45% oscuridad + 35% homogeneidad + 20% rectilineidad Canny/Hough.
+- Umbral combinado: suma ponderada >=1.50.
+- Porcentaje excluido observado: arboles 9.2085%, edificio 2.7155%, rail 7.3812%, cuadradono 0%.
+- Evidencia individual: [evidencia/paso_08/edificio/exclusion.png](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/evidencia/paso_08/edificio/exclusion.png), [evidencia/paso_08/edificio/vegetacion.png](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/evidencia/paso_08/edificio/vegetacion.png), [evidencia/paso_08/edificio/techo.png](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/evidencia/paso_08/edificio/techo.png).
+
+## Pasos 6–8 — Transitables, fallo y riesgo
+
+- ROI manual se probó con un polígono central de 4 vértices en edificio; produjo 76102 píxeles transitables.
+- Una imagen vacía de transitabilidad produjo 0 píxeles y no lanzó excepciones.
+- Los estados iniciales quedaron como FALLA_ALUMBRADO_DETECTADA en las cuatro fotos; cuadradono no es representativo y exige calibración posterior.
+- El mapa de riesgo registró 0 píxeles fuera de transitable \ exclusion.
+- Tabla completa: [evidencia/paso_08/resultados_control2.csv](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/evidencia/paso_08/resultados_control2.csv).
+
+## Correccion del Punto de Control 2
+
+- **Exclusion por pistas:** se separaron color verde, textura local, techo homogeneo y Hough en mascaras individuales. Hough funciona: arboles 645 lineas, edificio 289, rail 158 y cuadradono 9. Evidencia: [exclusion_pistas.csv](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/evidencia/paso_control2/exclusion_pistas.csv).
+- **Ajuste de exclusion:** se cambió el umbral combinado ponderado de 1.50 a 1.35. Se desactivo la regla K de N con un K=99 conservador porque las pruebas 2/4 y 3/4 excluían demasiada vegetación texturada. Con el umbral 1.35, la exclusion final fue arboles 30.6572%, edificio 8.7279%, rail 14.5822%, cuadradono 9.8611%.
+- **Interpretacion:** edificio tenia poca pista verde (0.403%) pero 54.3717% techo homogeneo y 19.6816% Hough; rail tenia 54.184% textura y 44.6545% techo homogeneo. Por ello el final de rail sube a 14.5822% sin confirmar que toda linea recta sea techo.
+- **Huecos:** se añadieron `hueco_area_min_px_ref=40` y cierre morfologico base 5 px, escalados por s² y resolución. arboles paso de 53 a 7 huecos, edificio de 386 a 65, rail de 341 a 49 y cuadradono de 18 a 17. El hueco máximo paso a porcentajes: arboles 1.4182%, edificio 1.9567%, rail 5.3427%, cuadradono 17.5691%.
+- **Uniformidad:** se añadió fraccion oscura por ventanas locales y distancia máxima a luminaria. Los umbrales de estado ahora complementan CV con estas medidas.
+- **Sensibilidad:** propuesta, conservadora y solo-cobertura no lograron transformar edificio/rail/cuadradono en estados consistentes sin tocar evidencia visual. Rail puede pasar a ADECUADA solo en una configuración permisiva. Los valores siguen sin calibrarse con verdad de campo.
+- **Detector en zona valida:** top-hat quedó con arboles 21, edificio 86 y rail 59 finales; máximos con 4, 66 y 75; adaptativo con 2, 16 y 17. Por cobertura y control visual provisional, top-hat sigue como detector provisional hasta el punto de control 2 aprobado.
+- **Pruebas sintéticas:** calle adecuada obtuvo ADECUADA; calle con tramo apagado obtuvo FALLA_ALUMBRADO_DETECTADA. Evidencia: [synthetic_adequate.png](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/evidencia/paso_12/synthetic_adequate.png), [synthetic_failure.png](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/evidencia/paso_12/synthetic_failure.png).
+- **Hueco ±5%:** el tramo sintético tenía 5000 px esperados y el cierre filtro reportó 5000 px: PASS.
+- **ROI:** el polígono se comparó con el área transitables menos exclusion; el valor producido fue consistente con la intersección calculada y PASS.
+- **Calibracion pendiente:** los umbrales de estado siguen sin calibrar con verdad de campo. No se considera verificado que ninguna fotografia real sea adecuadamente iluminada solo por su estado.
+
+## Ajustes de exclusión y color del control posterior
+
+- Se redujo el peso de textura de 0.45 a 0.25 y se combinó con baja luminancia: `textura_baja_luz = textura_alta * (L < 140)`.
+- Alternativas evaluadas para vegetación: canal `a` LAB, HSV verde, relación a/b aproximada y saturación × baja luminancia.
+- La combinación nocturna prevaleció sobre una sola pista HSV porque el 0.4–1.0% verde puro no discrimina vegetación en imágenes amarillas.
+- Se mantuvo K de N con K=3 como respaldo conservador; no se usa como único criterio.
+- El umbral combinado quedó en 1.35, a calibrar sin verdad de campo.
+
+## Paso 9 — Watershed opcional
+
+- Implementado como refinamiento de candidatos fusionados con distancia L2, 45% del máximo y máximos locales como semillas.
+- Marcadores convertidos a int32; máscara de entrada uint8.
+- Prueba sintética: dos círculos solapados producen 2 regiones y PASS.
+- Watershed no constituye el conteo oficial.
+
+## Paso 10 — UI y controles
+
+- `alumbrado.py` llama a `pipeline.py` con PipelineConfig.
+- Se añadieron sliders de área máxima, apertura, sigma y cobertura oscura.
+- Las pestañas y resultado final consumen mapas de calor, niveles, exclusion y riesgo.
+- La exportación CSV usa CSV_COLUMNS compartido y advertencia ante encabezados incompatibles.
+
+## Control 3 — verificación final
+
+- Pruebas sintéticas: 13/13 PASS.
+- Lote v2 ejecutado: resultados en [resultado_v2.csv](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/resultado_v2.csv).
+- Comparación v1/v2: [comparacion_v1_v2.csv](/Users/makak/Documents/ESCOM/5%20Semestre/Procesamiento%20Digital%20de%20Imagenes/PROYECTO/comparacion_v1_v2.csv).
+- Tiempos en las 4 fotos: arboles 13.3403 s; edificio 13.9753 s; rail 13.9369 s; cuadradono 12.4133 s.
+- La mayor parte del tiempo corresponde a la búsqueda exhaustiva de Otsu multinivel.
+- Cuadradono queda excluido de la calibración por su tamaño 72×40.
+
+## Reorganización, optimización y UI (9 dic, tarde)
+
+- **Cifras vigentes de exclusión:** arboles 46.89 %, edificio 13.96 % y rail 20.22 %. Sustituyen a las de la sección «Corrección del Punto de Control 2» (30.66/8.73/14.58 %), que ya estaban desactualizadas.
+- **Huecos filtrados vigentes:** arboles 5, edificio 61, rail 52.
+- **Otsu multinivel vectorizado** con sumas acumuladas: mismos umbrales en 0.015 s, frente a ~13 s. El tiempo total por imagen bajó a 0.1–0.4 s.
+- **Detector:** queda solo top-hat. Los candidatos cuyo centroide cae en zona excluida se descartan: arboles 167 → 121, edificio 120 → 114, rail 98 → 75. Los estados no cambiaron (ADECUADA / FALLA / FALLA).
+- **Índice de riesgo** = % oscuro + 0.55 · % tenue (arboles 30.46, edificio 23.79, rail 29.68).
+- **UI:** varias imágenes o carpeta, ROI por clics, diagnóstico por lote con progreso, resumen, exportación de CSV y mapas.
+- **Entorno:** Python 3.14 / Tk 9.1. El Tk 8.5 del Python de Apple no funciona en este macOS.
+- **Pruebas:** 22/22 PASS.

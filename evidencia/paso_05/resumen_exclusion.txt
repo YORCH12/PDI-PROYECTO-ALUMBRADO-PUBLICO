@@ -1,0 +1,13 @@
+Exclusion ejecutada como puntuacion por dos pistas:
+
+- Vegetacion: 55% pista LAB/HSV + 45% desviacion local.
+- Techo: 45% oscuridad + 35% homogeneidad local + 20% bordes rectilineos dilatados.
+- Combinacion final: exclusion si vegetacion_peso*vegetacion + techo_peso*techo >= 1.50.
+
+Porcentajes observados:
+- arboles: 9.2085%
+- edificio: 2.7155%
+- rail: 7.3812%
+- cuadradono: 0.0000%
+
+Observacion honesta: en arboles y edificio la mascara puede incluir bordes lineales de edificios.

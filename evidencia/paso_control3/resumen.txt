@@ -1,0 +1,24 @@
+Punto de control 3
+
+Pasos 9 y 10:
+- Watershed opcional implementado y probado con dos circulos solapados.
+- UI conectada al pipeline puro.
+- Controles slider añadidos en alumbrado.py.
+- lote.py comparte PipelineConfig y CSV_COLUMNS.
+- Pruebas sintéticas: 13/13 PASS.
+
+Estados v2 de las cuatro fotos:
+- arboles.jpg: ILUMINACION_ADECUADA
+- edificio.jpg: FALLA_ALUMBRADO_DETECTADA
+- rail.jpg: FALLA_ALUMBRADO_DETECTADA
+- cuadradono.jpeg: FALLA_ALUMBRADO_DETECTADA
+
+cuadradono.jpeg esta excluido de calibracion por resolucion 72x40.
+
+Limitaciones observadas:
+- No existe verdad de campo para confirmar estados reales.
+- La exclusion clasica puede confundir vegetacion con trafico/textura alta.
+- Hough puede confundir bordes de edificios con calles.
+- La mascara transitables puede ser incompleta sin ROI manual.
+- Los umbrales de exclusion y decision son heuristicas a calibrar.
+- Otsu multinivel costoso: aproximadamente 12–14 s por foto en este equipo.

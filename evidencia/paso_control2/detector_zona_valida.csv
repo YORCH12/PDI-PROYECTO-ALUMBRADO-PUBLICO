@@ -1,0 +1,13 @@
+﻿imagen,metodo,global_finales,tras_restriccion,tras_apertura,tras_area,tras_circularidad,tras_excentricidad,tras_prominencia,tras_contraste,dudosos_borde,finales_valida
+arboles.jpg,top_hat,167,31,23,21,21,21,21,21,0,21
+arboles.jpg,maximos,119,10,4,4,4,4,4,4,0,4
+arboles.jpg,adaptativo,23,4,2,2,2,2,2,2,0,2
+edificio.jpg,top_hat,120,105,91,86,86,86,86,86,0,86
+edificio.jpg,maximos,86,76,69,66,66,66,66,66,0,66
+edificio.jpg,adaptativo,17,21,17,16,16,16,16,16,0,16
+rail.jpg,top_hat,98,102,61,61,60,59,59,59,0,59
+rail.jpg,maximos,114,100,75,75,75,75,75,75,0,75
+rail.jpg,adaptativo,26,31,17,17,17,17,17,17,0,17
+cuadradono.jpeg,top_hat,3,3,3,3,3,3,3,3,0,3
+cuadradono.jpeg,maximos,18,18,18,18,18,18,18,18,0,18
+cuadradono.jpeg,adaptativo,0,0,0,0,0,0,0,0,0,0

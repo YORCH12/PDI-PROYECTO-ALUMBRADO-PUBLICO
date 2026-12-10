@@ -1,0 +1,17 @@
+﻿imagen,configuracion,estado,oscuro_transitable_pct,cv_pct,uniformidad_ventanas_pct,hueco_max_pct
+arboles.jpg,propuesta_actual,ILUMINACION_ADECUADA,5.2127,41.7063,10.7955,1.4182
+arboles.jpg,conservadora,ILUMINACION_ADECUADA,5.2127,41.7063,10.7955,1.4182
+arboles.jpg,permitiva,ILUMINACION_ADECUADA,5.2127,41.7063,10.7955,1.4182
+arboles.jpg,solo_cobertura,ILUMINACION_ADECUADA,5.2127,41.7063,10.7955,1.4182
+edificio.jpg,propuesta_actual,FALLA_ALUMBRADO_DETECTADA,14.6217,52.1685,25.552,1.9567
+edificio.jpg,conservadora,FALLA_ALUMBRADO_DETECTADA,14.6217,52.1685,25.552,1.9567
+edificio.jpg,permitiva,FALLA_ALUMBRADO_DETECTADA,14.6217,52.1685,25.552,1.9567
+edificio.jpg,solo_cobertura,ILUMINACION_PARCIAL,14.6217,52.1685,25.552,1.9567
+rail.jpg,propuesta_actual,FALLA_ALUMBRADO_DETECTADA,14.2057,57.3773,24.4113,5.3427
+rail.jpg,conservadora,FALLA_ALUMBRADO_DETECTADA,14.2057,57.3773,24.4113,5.3427
+rail.jpg,permitiva,ILUMINACION_ADECUADA,14.2057,57.3773,24.4113,5.3427
+rail.jpg,solo_cobertura,FALLA_ALUMBRADO_DETECTADA,14.2057,57.3773,24.4113,5.3427
+cuadradono.jpeg,propuesta_actual,FALLA_ALUMBRADO_DETECTADA,38.8002,78.7965,33.404,17.5691
+cuadradono.jpeg,conservadora,FALLA_ALUMBRADO_DETECTADA,38.8002,78.7965,33.404,17.5691
+cuadradono.jpeg,permitiva,FALLA_ALUMBRADO_DETECTADA,38.8002,78.7965,33.404,17.5691
+cuadradono.jpeg,solo_cobertura,FALLA_ALUMBRADO_DETECTADA,38.8002,78.7965,33.404,17.5691

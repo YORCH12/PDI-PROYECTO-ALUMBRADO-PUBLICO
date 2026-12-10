@@ -1,0 +1,30 @@
+Config diff — Paso 4
+
+- area_min_px_ref: 20 -> 20
+  Final: 20 px² a la resolución de referencia 640×480.
+  Justificación: es un piso pequeño que mantiene puntos reales, pero el área se escala por s².
+  No proviene de los círculos sintéticos: evita perder puntos pequeños sin aceptar componentes sin escala.
+
+- circularidad_min: 0.20 -> 0.20
+  Final: 0.20.
+  Justificación: descarta componentes muy fragmentados sin exigir forma perfecta en fotografías aéreas.
+  Es lazo inicial deliberadamente laxo para corregir primero detección; no es una inferencia sobre los tres círculos.
+
+- excentricidad_max: 0.95 -> 0.95
+  Final: 0.95.
+  Justificación: permite halos/charcos deformados por captura cenital y descarta alargamientos extremos.
+  El límite no se ajustó a la geometría de los círculos sintéticos.
+
+- contraste_local_min: 5.0 -> 5.0
+  Final: 5 niveles L.
+  Justificación: exige un contraste mínimo contra vecindario de 21 px, robusto contra cambios lentos.
+  Es independiente del tamaño exacto de los círculos usados en la prueba sintética.
+
+- prominencia_minima: no existía -> 8.0
+  Final: 8 niveles de respuesta para el embudo.
+  Justificación: discrimina blobs dilatados en máximos locales por su prominencia real, no por forma.
+
+- top_hat_kernel_base: 31 -> 25
+  Final: 25 px base, límite escalado 25–61 px.
+  Justificación: el diagnóstico mostró que 31/25 conservan halos más grandes y el caso sintético requiere ≥25 px.
+  Se eligió por el tamaño de charcos y no únicamente porque produce tres círculos.

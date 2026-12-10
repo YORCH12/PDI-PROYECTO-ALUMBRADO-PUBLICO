@@ -1,0 +1,1 @@
+negra=100% oscuro; blanca=100% sobreexpuesto; degradado=4 niveles ordenados

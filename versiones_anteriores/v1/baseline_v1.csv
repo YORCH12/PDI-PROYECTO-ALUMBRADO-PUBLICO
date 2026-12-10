@@ -1,0 +1,5 @@
+imagen,diagnostico_ruido,umbral_otsu,componentes_totales_8vecinos,num_regiones_area_100px,objetos_validos_forma,area_total_px,porcentaje_area_iluminada,perimetro_promedio,circularidad_promedio,aspect_ratio_promedio,glcm_contraste,glcm_homogeneidad,estado_alumbrado
+arboles.jpg,Gaussiano (Gaussiano 5x5),123.0,532,69,58,108023,35.22,348.88,0.235,1.1645,0.8325,0.7465,ILUMINACION_ADECUADA
+edificio.jpg,Sal y Pimienta (Mediana 5x5),127.0,152,27,26,162264,52.82,670.04,0.2706,1.1874,0.7781,0.8437,ILUMINACION_ADECUADA
+rail.jpg,Sal y Pimienta (Mediana 5x5),131.0,153,20,16,104734,52.46,549.75,0.2327,1.1062,0.6138,0.8438,ILUMINACION_ADECUADA
+cuadradono.jpeg,Gaussiano (Gaussiano 5x5),101.0,1,1,1,1292,44.86,390.21,0.1072,1.8,1.4223,0.6407,FALLA_ALUMBRADO_DETECTADA

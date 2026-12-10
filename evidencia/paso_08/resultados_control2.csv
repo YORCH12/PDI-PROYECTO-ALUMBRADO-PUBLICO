@@ -1,0 +1,5 @@
+﻿imagen,estado,porcentaje_zona_transitable,porcentaje_area_oscura_transitable,porcentaje_area_tenue_transitable,huecos_oscuro_num,hueco_oscuro_max_px,espaciamiento_promedio_luminarias,coeficiente_variacion_luminancia,porcentaje_zonas_excluidas,top_hat_finales,top_hat_union_maximos,top_hat_interseccion_maximos,riesgo_fuera_pct,tiempo_total_s
+arboles.jpg,FALLA_ALUMBRADO_DETECTADA,6.3052,6.2833,46.9204,51,228,24.4828,43.2185,9.2085,167,224,62,0.0,13.275
+edificio.jpg,FALLA_ALUMBRADO_DETECTADA,32.5293,17.7995,23.8317,272,2423,25.6619,57.3682,2.7155,120,167,39,0.0,13.658
+rail.jpg,FALLA_ALUMBRADO_DETECTADA,35.072,19.0509,30.7056,260,3232,21.0327,63.867,7.3812,98,143,68,0.0,13.8094
+cuadradono.jpeg,FALLA_ALUMBRADO_DETECTADA,100.0,38.2292,22.6042,17,455,7.1419,78.9171,0.0,3,19,2,0.0,12.5612

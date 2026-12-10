@@ -1,0 +1,11 @@
+# Entorno virtual y caches
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Sistema
+.DS_Store
+
+# Salidas regenerables del lote (python main.py lote)
+resultados/mapas_riesgo/

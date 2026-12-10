@@ -1,0 +1,13 @@
+﻿imagen,metodo,respuesta_min,respuesta_max,metodo_umbral,umbral,pixeles_sobre_umbral,componentes_brutos_detector,kernel_detector
+arboles.jpg,top_hat,0,192,Otsu sobre white top-hat uint8,45.0,76765,365,25
+arboles.jpg,maximos,0,113,Otsu sobre prominencia uint8,19.0,13891,865,9
+arboles.jpg,adaptativo,0,103,media gaussiana local - C,69.2905326312014,200047,76,31
+edificio.jpg,top_hat,0,223,Otsu sobre white top-hat uint8,38.0,43166,257,25
+edificio.jpg,maximos,0,175,Otsu sobre prominencia uint8,21.0,8336,536,9
+edificio.jpg,adaptativo,0,160,media gaussiana local - C,40.265537109375,244399,39,31
+rail.jpg,top_hat,0,178,Otsu sobre white top-hat uint8,33.0,30059,269,25
+rail.jpg,maximos,0,141,Otsu sobre prominencia uint8,14.0,8133,611,7
+rail.jpg,adaptativo,0,122,media gaussiana local - C,59.55491222358569,167107,34,25
+cuadradono.jpeg,top_hat,0,195,Otsu sobre white top-hat uint8,70.0,1095,5,25
+cuadradono.jpeg,maximos,0,69,Otsu sobre prominencia uint8,16.0,427,28,3
+cuadradono.jpeg,adaptativo,0,25,media gaussiana local - C,64.76979166666666,2635,2,3
