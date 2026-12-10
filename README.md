@@ -2,6 +2,19 @@
 
 Sistema de procesamiento digital de imágenes (OpenCV + NumPy, sin aprendizaje automático) que analiza fotografías nocturnas y clasifica el alumbrado de la zona transitable como **ILUMINACION_ADECUADA**, **ILUMINACION_PARCIAL**, **FALLA_ALUMBRADO_DETECTADA** o **INDETERMINADO**. Cada imagen se procesa en menos de 0.5 s (640×480).
 
+## Qué hace
+
+Analiza fotos nocturnas de calles y diagnostica si el alumbrado público funciona bien. Para cada foto:
+
+1. Mide cuánta luz llega a las zonas por donde se camina o se circula (calles y banquetas).
+2. Detecta las luminarias, es decir, los puntos brillantes con forma de lámpara.
+3. Clasifica el alumbrado en uno de cuatro estados:
+   - **Iluminación adecuada:** poca zona oscura, luz pareja y luminarias suficientemente cerca.
+   - **Iluminación parcial:** hay zonas oscuras o tenues, pero sin huecos grandes.
+   - **Falla de alumbrado:** mucha zona oscura, huecos grandes o tramos sin luminaria.
+   - **Indeterminado:** no encontró calle, o la imagen es demasiado pequeña.
+4. Genera un **mapa de riesgo**, que pinta lo oscuro y lo tenue sobre la foto, y un **vector de características** (29 datos) que se guarda en CSV.
+
 ## Instalación
 
 Requiere **Python ≥ 3.10 con Tk 8.6 o superior**. En macOS, el Python 3.9 de Apple trae Tk 8.5, que ya no funciona: usa el Python de Homebrew o el de python.org.
@@ -21,7 +34,53 @@ python main.py lote [carpeta]          # sin interfaz: imagenes/ -> resultados/r
 python main.py pruebas                 # pruebas sintéticas
 ```
 
-## Interfaz gráfica
+## Manual de usuario rápido
+
+### 1. Abrir el programa
+```bash
+source venv/bin/activate
+python main.py                 # ventana vacía
+python main.py imagenes/       # ventana con las fotos ya cargadas
+```
+
+### 2. Diagnosticar fotos
+1. Presiona **Agregar imágenes** o **Agregar carpeta**. Las fotos aparecen en la lista como `pendiente`.
+2. Presiona **Diagnosticar todas** o, con una foto seleccionada, **Diagnosticar**.
+3. Cada foto cambia de color en la lista: verde adecuada, amarillo parcial, rojo falla, gris indeterminado.
+4. El recuadro inferior de la barra lateral muestra el estado y los datos clave de la foto seleccionada.
+
+### 3. Revisar resultados
+- **Resumen:** tabla con todas las fotos. Doble clic abre una.
+- **Etapas:** los 6 pasos visuales, desde la original hasta las luminarias.
+- **Mapa de riesgo:** la foto con las zonas peligrosas marcadas y su leyenda.
+- **Características:** los 29 datos que se exportan.
+
+### 4. Si la calle detectada no es correcta
+1. Abre la pestaña **Zona transitable (ROI)**.
+2. Marca el contorno de la calle con clics izquierdos.
+3. Cierra el polígono con clic derecho.
+4. Vuelve a presionar **Diagnosticar**.
+
+**Limpiar ROI** regresa a la detección automática.
+
+### 5. Ajustar parámetros (opcional)
+Mueve los sliders y vuelve a diagnosticar. **Restaurar valores** regresa a los valores por defecto.
+- Si detecta demasiadas luminarias falsas, sube el **área mínima**.
+- Si considera "parcial" algo que debería ser falla, baja la **cobertura oscura parcial**.
+
+### 6. Guardar
+- **Exportar CSV:** agrega una fila por cada foto diagnosticada.
+- **Mapas de riesgo:** guarda las imágenes `*_resultado.png` en la carpeta que elijas.
+
+### Sin interfaz (muchas fotos a la vez)
+```bash
+python main.py lote carpeta_fotos/
+```
+Deja el CSV en `resultados/resultados.csv` y los mapas en `resultados/mapas_riesgo/`.
+
+> **Limitación:** los umbrales no están calibrados con fotos reales etiquetadas, así que el estado es una estimación. Si la calle no se detecta bien, dibuja una ROI para obtener un diagnóstico más confiable.
+
+## Interfaz gráfica (referencia completa)
 
 Ventana con tema oscuro (fondo negro). A la izquierda está la barra de controles y a la derecha las pestañas de resultados. Se ve igual en macOS, Windows y Linux.
 
@@ -97,12 +156,18 @@ Al dibujar o borrar una ROI, el diagnóstico anterior de esa foto se descarta, p
 └── versiones_anteriores/v1 Versión 1 original (independiente)
 ```
 
-## Pipeline
+## Procedimiento (pipeline)
 
-1. **Entrada:** valida la imagen, la convierte a BGR uint8 y limita la resolución a `max_lado`.
-2. **Luminancia:** canal L de CIELAB con suavizado gaussiano. Otsu de 3 umbrales combinado con anclas absolutas → oscuro / tenue / adecuado / sobreexpuesto.
-3. **Zonas:** se excluyen vegetación y techos; la zona transitable es automática (baja saturación + morfología) o la ROI dibujada.
-4. **Luminarias:** white top-hat con embudo de forma (área, circularidad, excentricidad, prominencia, contraste). Se descartan los brillos cuyo centroide cae en zona excluida.
-5. **Evaluación:** % oscuro y tenue, huecos oscuros, uniformidad, CV y distancia máxima a luminaria → estado, índice de riesgo (oscuro + 0.55·tenue) y mapa de riesgo.
+| Paso | Qué hace | Técnica | Módulo |
+|---|---|---|---|
+| 1. Entrada | Valida la imagen, la convierte a BGR uint8 y la reduce si mide más de 1600 px | Conversión de espacio de color, redimensionado | `io_imagen` |
+| 2. Luminancia | Extrae el brillo real de cada píxel y lo suaviza | Canal L de CIELAB, filtro gaussiano | `luminancia` |
+| 3. Niveles de luz | Divide el brillo en oscuro, tenue, adecuado y sobreexpuesto | Otsu multinivel (3 umbrales) combinado con anclas fijas | `luminancia` |
+| 4. Zonas excluidas | Quita árboles y techos, que son oscuros de forma natural | Color verde (LAB/HSV), textura, homogeneidad, líneas de Hough | `zonas` |
+| 5. Zona transitable | Encuentra calles y banquetas, o usa la ROI dibujada | Baja saturación, cierre morfológico, bordes de Canny | `zonas` |
+| 6. Luminarias | Detecta focos de luz y descarta los que caen en zonas excluidas | White top-hat, componentes conexas, filtros de forma, watershed | `deteccion` |
+| 7. Evaluación | Mide % oscuro, huecos oscuros, uniformidad, CV y distancia a la luminaria más cercana | Componentes conexas, transformada de distancia | `evaluacion` |
+| 8. Decisión | Compara las medidas con los umbrales y asigna el estado | Reglas configurables en `config.py` | `evaluacion` |
+| 9. Salida | Mapa de riesgo, índice de riesgo (% oscuro + 0.55 · % tenue) y fila del CSV | | `evaluacion`, `exportacion` |
 
 > Los umbrales de decisión no están calibrados con verdad de campo (ver `docs/`).
