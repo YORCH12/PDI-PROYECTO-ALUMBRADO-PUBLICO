@@ -65,6 +65,8 @@ def construir_vector(
         "espaciamiento_promedio_luminarias": m.get("espaciamiento_promedio_luminarias", 0.0),
         "coeficiente_variacion_luminancia": m.get("coeficiente_variacion_luminancia", 0.0),
         "porcentaje_zonas_excluidas": m.get("porcentaje_zonas_excluidas", 0.0),
+        # % de lo transitable en sombra de copas; no entra en oscuro/tenue ni en la decision.
+        "porcentaje_sombra_oclusion": m.get("porcentaje_sombra_oclusion", 0.0),
         "umbral_oscuro": umbrales[0],
         "umbral_tenue": umbrales[1],
         "nivel_riesgo": m.get("indice_riesgo", 0.0),

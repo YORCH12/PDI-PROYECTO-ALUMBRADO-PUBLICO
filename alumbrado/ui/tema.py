@@ -38,6 +38,18 @@ EQUIPO = ("Equipo 5 \n"
           " Integrado por: Jorge Samuel Mendoza Domínguez, Márquez Rosas José Humberto, "
           "Montes Martínez William Emir, Rábago Díaz Denzel Emmanuel")
 
+# Panel 5: lo transitable se pinta por nivel de luz, asi el verde significa
+# "bien iluminado" y el rojo "oscuro". Lo excluido (arboles, techos) va en un
+# gris azulado neutro: no se evalua, y antes el rojo se confundia con falta de luz.
+# Colores RGB; preparar_paneles los convierte a BGR.
+ZONAS_LUZ = (
+    ("adecuado", (60, 200, 60), "Transitable iluminada"),
+    ("tenue", (235, 200, 0), "Transitable tenue"),
+    ("oscuro", (225, 50, 50), "Transitable oscura"),
+    ("sombra", (170, 90, 220), "Sombra de árboles (no se evalúa)"),
+    ("excluido", (80, 105, 140), "Excluido: árboles / techos"),
+)
+
 # Texto y color del recuadro de diagnostico para cada estado del pipeline.
 ESTADOS = {
     "ILUMINACION_ADECUADA": ("ILUMINACIÓN ADECUADA", "ok"),
@@ -68,6 +80,7 @@ ETIQUETAS = {
     "espaciamiento_promedio_luminarias": "Espaciamiento promedio (px)",
     "coeficiente_variacion_luminancia": "Coef. variación luminancia (%)",
     "porcentaje_zonas_excluidas": "Zonas excluidas (%)",
+    "porcentaje_sombra_oclusion": "Sombra de árboles (% transitable)",
     "umbral_oscuro": "Umbral oscuro (L)",
     "umbral_tenue": "Umbral tenue (L)",
     "nivel_riesgo": "Índice de riesgo (0-100)",

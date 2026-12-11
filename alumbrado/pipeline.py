@@ -14,7 +14,11 @@ from .deteccion import (
 from .evaluacion import calcular_metricas_falla, crear_mapa_riesgo, decidir_estado
 from .io_imagen import leer_imagen, preparar_imagen
 from .luminancia import calcular_luminancia_absoluta, cuantizar_luminancia
-from .zonas import calcular_mascara_exclusion, calcular_mascara_transitable
+from .zonas import (
+    calcular_mascara_exclusion,
+    calcular_mascara_transitable,
+    calcular_sombra_oclusion,
+)
 
 __all__ = ["ResultadoPipeline", "procesar_imagen", "leer_imagen", "preparar_imagen"]
 
@@ -72,6 +76,9 @@ def procesar_imagen(
     transitable, transitable_auto = calcular_mascara_transitable(
         bgr, l_suavizado, exclusion, cfg, roi
     )
+    # Sombra de copas: transitable, pero su oscuridad no es una falla de alumbrado.
+    sombra = calcular_sombra_oclusion(transitable, exclusion, niveles, cfg)
+    evaluable = np.where((transitable > 0) & (sombra == 0), 255, 0).astype(np.uint8)
     tiempos["zonas"] = time.perf_counter() - t0
 
     # 3. Luminarias: top-hat + embudo de forma; se descartan brillos en zonas excluidas.
@@ -79,8 +86,11 @@ def procesar_imagen(
     respuesta_top_hat, mascara_top_hat, candidatos_top_hat, dudosos, detalle_top_hat = (
         detectar_luminarias(l_suavizado, cfg, "top_hat")
     )
+    escala = np.sqrt(float(l_suavizado.size) / float(cfg.h0 * cfg.w0))
     mascara_validos, candidatos_validos, mascara_descartados = separar_candidatos_por_exclusion(
-        mascara_top_hat, candidatos_top_hat, exclusion
+        mascara_top_hat, candidatos_top_hat, exclusion,
+        anillo_px=max(0, int(round(cfg.candidato_anillo_px_ref * escala))),
+        anillo_fraccion_max=cfg.candidato_anillo_excluido_max,
     )
     watershed_mascara, watershed_resultado, watershed_regiones = refinar_candidatos_watershed(
         bgr, mascara_validos, cfg.watershed_activo
@@ -89,16 +99,20 @@ def procesar_imagen(
 
     # 4. Evaluacion de la zona transitable y decision.
     t0 = time.perf_counter()
-    metricas_falla = calcular_metricas_falla(transitable, niveles, l_suavizado, mascara_validos, cfg)
-    metricas_falla["_area_transitable"] = int(np.count_nonzero(transitable))
+    metricas_falla = calcular_metricas_falla(evaluable, niveles, l_suavizado, mascara_validos, cfg)
+    metricas_falla["_area_transitable"] = int(np.count_nonzero(evaluable))
     if "imagen_menor_que_min_lado" in advertencias:
         estado = "INDETERMINADO"  # demasiado pequena para un diagnostico fiable
     else:
         estado = decidir_estado(metricas_falla, len(candidatos_validos), cfg)
-    riesgo, riesgo_mapa = crear_mapa_riesgo(bgr, l_suavizado, transitable, exclusion, niveles)
+    riesgo, riesgo_mapa = crear_mapa_riesgo(bgr, l_suavizado, evaluable, exclusion, niveles)
     tiempos["evaluacion"] = time.perf_counter() - t0
 
     porcentaje_excluido = 100.0 * np.count_nonzero(exclusion) / float(exclusion.size)
+    area_transitable = np.count_nonzero(transitable)
+    porcentaje_sombra = (
+        100.0 * np.count_nonzero(sombra) / float(area_transitable) if area_transitable else 0.0
+    )
     imagenes = {
         "original": bgr.copy(),
         "l_original": l_original,
@@ -115,8 +129,10 @@ def procesar_imagen(
         "hough_lineas": detalle_exclusion.get("hough_imagen", np.zeros_like(exclusion)),
         "transitable": transitable,
         "transitable_automatico": transitable_auto,
+        "sombra_oclusion": sombra,
+        "transitable_evaluable": evaluable,
         "falla_candidata": np.where(
-            (niveles == 0) & (transitable > 0) & (exclusion == 0), 255, 0
+            (niveles == 0) & (evaluable > 0) & (exclusion == 0), 255, 0
         ).astype(np.uint8),
         "mapa_riesgo": riesgo,
         "mapa_riesgo_niveles": riesgo_mapa,
@@ -140,6 +156,7 @@ def procesar_imagen(
         "deteccion_top_hat": detalle_top_hat,
         "candidatos_validos": candidatos_validos,
         "porcentaje_zonas_excluidas": round(porcentaje_excluido, 4),
+        "porcentaje_sombra_oclusion": round(porcentaje_sombra, 4),
         "exclusion_vegetacion_color_pct": round(detalle_exclusion.get("vegetacion_color_pct", 0.0), 4),
         "exclusion_vegetacion_textura_pct": round(detalle_exclusion.get("vegetacion_textura_pct", 0.0), 4),
         "exclusion_techo_homogeneo_pct": round(detalle_exclusion.get("techo_homogeneo_pct", 0.0), 4),

@@ -23,7 +23,7 @@ from ..exportacion import agregar_filas_csv, construir_vector, encabezado_compat
 from ..io_imagen import guardar_imagen, preparar_imagen  # noqa: E402
 from ..lote import EXTENSIONES, SUFIJO_RESULTADO, listar_imagenes  # noqa: E402
 from ..pipeline import leer_imagen, procesar_imagen  # noqa: E402
-from .tema import C, EQUIPO, ESTADOS, ETIQUETAS, FUENTE, ICONOS  # noqa: E402
+from .tema import C, EQUIPO, ESTADOS, ETIQUETAS, FUENTE, ICONOS, ZONAS_LUZ  # noqa: E402
 
 
 TITULOS_PANELES = [
@@ -31,7 +31,7 @@ TITULOS_PANELES = [
     "2. Luminancia L (CIELAB)",
     "3. Histograma L + umbrales",
     "4. Niveles de luz (4)",
-    "5. Transitable / excluido",
+    "5. Luz en zona transitable",
     "6. Luminarias candidatas",
 ]
 COLUMNAS_RESUMEN = (
@@ -68,9 +68,24 @@ def preparar_paneles(resultado) -> dict:
     original = resultado.bgr_original
     hist = np.bincount(o["l_original"].ravel(), minlength=256)[:256]
 
-    zonas = (0.5 * original).astype(np.uint8)
-    zonas[o["transitable"] > 0] = (60, 200, 60)
-    zonas[o["exclusion"] > 0] = (60, 60, 220)
+    niveles = o["niveles"]
+    evaluable = o.get("transitable_evaluable", o["transitable"]) > 0
+    sombra = o.get("sombra_oclusion", np.zeros_like(niveles)) > 0
+    capas = {
+        "adecuado": evaluable & (niveles >= 2),
+        "tenue": evaluable & (niveles == 1),
+        "oscuro": evaluable & (niveles == 0),
+        "sombra": sombra,
+        "excluido": o["exclusion"] > 0,
+    }
+    zonas = (0.45 * original).astype(np.uint8)
+    for clave, rgb, _ in ZONAS_LUZ:
+        mascara = capas[clave]
+        color = np.array(rgb[::-1], dtype=np.float32)
+        if clave == "excluido":  # semitransparente: se sigue viendo que es arbol/techo
+            zonas[mascara] = (0.5 * original[mascara] + 0.5 * color).astype(np.uint8)
+        else:
+            zonas[mascara] = color.astype(np.uint8)
 
     candidatos = original.copy()
     cv2.drawContours(candidatos, _contornos(o["candidatos_descartados"]), -1, (150, 150, 150), 1)
@@ -390,6 +405,11 @@ class App(tk.Tk):
             a[2].axvline(u, color=C["parcial"], linewidth=1, linestyle="--")
         a[2].tick_params(colors=C["tenue"], labelsize=8)
         a[2].set_xlim(0, 255)
+        a[4].legend(
+            handles=[Patch(color=tuple(v / 255 for v in rgb), label=texto) for _, rgb, texto in ZONAS_LUZ],
+            loc="upper center", bbox_to_anchor=(0.5, -0.02), ncol=2, fontsize=7,
+            frameon=False, labelcolor=C["texto"], handlelength=1.2,
+        )
         self.fig1.tight_layout(pad=1.5)
         self.cv1.draw()
 

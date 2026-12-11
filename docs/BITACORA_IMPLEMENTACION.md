@@ -245,3 +245,42 @@ Deja el CSV en `resultados/resultados.csv` y los mapas en `resultados/mapas_ries
 > **Limitación:** los umbrales no están calibrados con fotos reales etiquetadas, así que el estado es una estimación. Si la calle no se detecta bien, dibuja una ROI para obtener un diagnóstico más confiable.
 
 - **Resultado:** manual disponible en el README y en esta bitácora.
+
+## Paso 13 — Corrección de falsos positivos y negativos (reportes de Img04 e Img05)
+
+- **Origen:** dos observaciones del equipo.
+  - **Img05 (falso positivo):** el panel 5 pintaba en verde zonas que a simple vista están mal iluminadas, como la sombra junto al árbol de la parte superior.
+  - **Img04 (falso negativo):** el centro de la plaza salía en rojo («falta de luz») aunque está bien iluminado.
+- **Verificación (antes de corregir):**
+  - El verde del panel 5 significaba «transitable» sin importar la luz: en Img05, el 28.8 % de ese verde era oscuro o tenue.
+  - El rojo significaba «excluido» (árbol o techo), no «oscuro». En Img04, el 27.6 % de lo excluido tenía luz adecuada o sobreexpuesta. Venía de líneas de Hough espurias sobre el adoquín y el follaje, y de la regla de 3 pistas.
+  - La decisión solo miraba el % oscuro: arboles salía ADECUADA con el 45.8 % de lo transitable tenue.
+  - 39 de los 67 «luminarias» de Img05 eran brillos dentro de la copa.
+- **Cambios:**
+  1. **Panel 5 («Luz en zona transitable»):** verde iluminada, amarillo tenue, rojo oscura, violeta sombra de árboles, gris azulado excluido, con leyenda. Colores en `tema.ZONAS_LUZ` ([app.py](../alumbrado/ui/app.py), [tema.py](../alumbrado/ui/tema.py)).
+  2. **Exclusión:** un píxel con L ≥ `exclusion_l_iluminada` (110) que no es claramente verde (LAB y HSV a la vez) nunca se excluye ([zonas.py](../alumbrado/zonas.py)).
+  3. **Sombra de oclusión:** píxel transitable oscuro o tenue a ≤ 8 px (escalados) de una copa grande, es decir, un componente de la exclusión tras una apertura con área ≥ 0.3 % de la imagen. Queda fuera de las métricas, de la decisión y del mapa de riesgo. Se reporta en la nueva columna CSV `porcentaje_sombra_oclusion` (30 columnas) ([zonas.py](../alumbrado/zonas.py), [pipeline.py](../alumbrado/pipeline.py)).
+  4. **Luminarias:** se descarta el candidato cuyo anillo de 4 px tenga ≥ 50 % de exclusión ([deteccion.py](../alumbrado/deteccion.py)).
+  5. **Decisión:** ADECUADA exige además índice de riesgo ≤ 25, y PARCIAL ≤ 40 ([evaluacion.py](../alumbrado/evaluacion.py)).
+- **Descartado:**
+  - **Volver a filtrar por L lo que agrega el cierre morfológico de la zona transitable:** borraría los tramos de calle realmente apagados (L < 35), que son justo las fallas.
+  - **Incluir como transitable el piso con luz cálida (sodio) saturado:** también metía copas iluminadas desde arriba. Para esos casos se usa la ROI.
+  - **Restringir el tono verde a hue ≥ 25:** desexcluía las copas oscuras de noche. La protección por luz ya resuelve el pavimento.
+- **Resultado** (`evidencia/paso_13/comparacion_antes_despues.csv`, más paneles 5 y de luminarias antes/después):
+
+| Imagen | Estado antes → después | Excluido con luz % | Luminarias | Sombra % |
+|---|---|---|---|---|
+| Eq5_Img04 | PARCIAL → ADECUADA | 27.65 → 14.24 | 90 → 81 | 0.04 |
+| Eq5_Img05 | PARCIAL → PARCIAL | 21.36 → 9.59 | 67 → 43 | 1.35 |
+| Eq5_Img06 | FALLA → FALLA | 5.38 → 3.80 | 122 → 74 | 0.00 |
+| arboles | ADECUADA → PARCIAL | 21.96 → 10.58 | 121 → 62 | 0.80 |
+| edificio | FALLA → FALLA | 16.42 → 8.03 | 114 → 99 | 0.00 |
+| rail | FALLA → FALLA | 16.73 → 9.78 | 75 → 67 | 0.95 |
+
+- **Pruebas:** 26/26 PASS. Las 4 nuevas son `candidato_rodeado_de_copa`, `mayoria_tenue_no_adecuada`, `pavimento_iluminado_no_excluido` y `sombra_de_copa`; además, `ui_paneles` ahora revisa los colores del panel 5. Con el código anterior, el pavimento sintético quedaba excluido al 70.3 % y la escena con mayoría tenue salía ADECUADA.
+- **Pendiente:**
+  - En Img04, el top-hat sigue tomando parches grandes de pavimento iluminado como luminarias.
+  - La plaza derecha de Img04 sale tenue con los umbrales actuales.
+  - La luz cálida saturada sigue fuera de la zona transitable automática (arboles: solo 5.6 % transitable).
+  - Los umbrales siguen sin calibrarse con verdad de campo.
+- **Manual:** en el README cambiaron la descripción del panel 5, el número de columnas (30) y el criterio de «adecuada». La copia del Paso 12 refleja el manual anterior.

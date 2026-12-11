@@ -103,9 +103,14 @@ def calcular_mascara_exclusion(
         + textura_binaria.astype(np.uint8)
         + hough_binaria.astype(np.uint8)
     )
+    # Un pixel bien iluminado que no es claramente verde es piso con luz
+    # (adoquin, banqueta, calle), no vegetacion ni techo: nunca se excluye.
+    # Evita que la textura del adoquin y las lineas de Hough espurias lo tachen.
+    verde_fuerte = (verde_lab > 0) & (verde_hsv > 0)
+    iluminado_protegido = (l_suavizado >= cfg.exclusion_l_iluminada) & ~verde_fuerte
     exclusion = np.where(
-        (combinado >= cfg.exclusion_umbral)
-        | (k_pistas >= cfg.exclusion_k_pistas),
+        ((combinado >= cfg.exclusion_umbral) | (k_pistas >= cfg.exclusion_k_pistas))
+        & ~iluminado_protegido,
         255,
         0,
     ).astype(np.uint8)
@@ -176,3 +181,40 @@ def calcular_mascara_transitable(
     transitable = cv2.morphologyEx(transitable, cv2.MORPH_CLOSE, kernel)
     transitable = cv2.bitwise_and(transitable, cv2.bitwise_not(exclusion))
     return transitable, automatico
+
+
+def calcular_sombra_oclusion(
+    transitable: np.ndarray,
+    exclusion: np.ndarray,
+    niveles: np.ndarray,
+    cfg: PipelineConfig,
+) -> np.ndarray:
+    """Marca la sombra que proyectan las copas de los arboles sobre lo transitable.
+
+    Un tramo oscuro o tenue pegado a una copa grande se debe a que el follaje
+    tapa la luz, no a una luminaria apagada, y no es el objetivo del pipeline.
+    Solo cuentan las copas (componentes grandes de la exclusion tras una
+    apertura, no el ruido disperso) y solo una franja corta junto a ellas, asi
+    un tramo de calle oscuro lejos de los arboles sigue contando como falla.
+    """
+    vacia = np.zeros_like(transitable, dtype=np.uint8)
+    if (
+        transitable is None or transitable.size == 0
+        or exclusion is None or exclusion.shape != transitable.shape
+        or cfg.sombra_distancia_px_ref <= 0
+    ):
+        return vacia
+    escala = np.sqrt(float(transitable.size) / float(cfg.h0 * cfg.w0))
+    apertura = int(2 * round(cfg.sombra_apertura_px_ref * escala / 2.0) + 1)
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (apertura, apertura))
+    abierta = cv2.morphologyEx(np.where(exclusion > 0, 255, 0).astype(np.uint8), cv2.MORPH_OPEN, kernel)
+    num, etiquetas, stats, _ = cv2.connectedComponentsWithStats(abierta, connectivity=8)
+    area_min = cfg.sombra_copa_area_min_pct * transitable.size / 100.0
+    grandes = [i for i in range(1, num) if stats[i, cv2.CC_STAT_AREA] >= area_min]
+    if not grandes:
+        return vacia
+    copas = np.where(np.isin(etiquetas, grandes), 255, 0).astype(np.uint8)
+    radio = max(1, int(round(cfg.sombra_distancia_px_ref * escala)))
+    franja = cv2.dilate(copas, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radio + 1, 2 * radio + 1)))
+    sombra = (transitable > 0) & (franja > 0) & (niveles <= 1)
+    return np.where(sombra, 255, 0).astype(np.uint8)

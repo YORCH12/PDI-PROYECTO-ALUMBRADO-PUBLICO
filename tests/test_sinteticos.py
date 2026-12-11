@@ -141,6 +141,72 @@ def main():
         f"{metricas['hueco_oscuro_max_px']} px",
     )
 
+    # --- Correcciones de falsos positivos / negativos (reportes Img04 e Img05) ---
+
+    # Candidato rodeado de copa (sin centroide en ella) se descarta; uno en la calle no.
+    copa = np.zeros_like(circulos)
+    cv2.circle(copa, (150, 150), 30, 255, -1)
+    cv2.circle(copa, (150, 150), 13, 0, -1)  # hueco entre hojas donde brilla el suelo
+    validos_a, lista_a, _ = separar_candidatos_por_exclusion(
+        mascara_circulos, candidatos_circ, copa, anillo_px=4, anillo_fraccion_max=0.5)
+    total += 1
+    aprobados += resultado(
+        "candidato_rodeado_de_copa",
+        validos_a[150, 150] == 0 and validos_a[70, 70] > 0 and len(lista_a) == 2,
+        f"{len(lista_a)} validos",
+    )
+
+    # Mayoria tenue no es iluminacion adecuada (antes solo se veia el % oscuro).
+    from alumbrado.evaluacion import decidir_estado
+    metricas_tenue = {
+        "porcentaje_area_oscura_transitable": 5.0,
+        "porcentaje_area_tenue_transitable": 50.0,
+        "indice_riesgo": 5.0 + 0.55 * 50.0,
+        "coeficiente_variacion_luminancia": 20.0,
+        "porcentaje_zona_transitable": 30.0,
+        "hueco_oscuro_max_px": 0,
+        "_area_transitable": 10000,
+        "uniformidad_ventanas": 5.0,
+        "distancia_max_luminaria_px": 50.0,
+    }
+    estado_tenue = decidir_estado(metricas_tenue, 5, cfg)
+    total += 1
+    aprobados += resultado("mayoria_tenue_no_adecuada",
+                           estado_tenue != "ILUMINACION_ADECUADA", estado_tenue)
+
+    # Pavimento iluminado con textura y lineas rectas (adoquin) no se excluye.
+    from alumbrado.zonas import calcular_mascara_exclusion, calcular_sombra_oclusion
+    rng_piso = np.random.default_rng(3)
+    piso = np.clip(rng_piso.normal(170, 25, (240, 320)), 0, 255).astype(np.uint8)
+    for k in range(0, 320, 16):
+        cv2.line(piso, (k, 0), (k, 239), 90, 1)
+    for k in range(0, 240, 16):
+        cv2.line(piso, (0, k), (319, k), 90, 1)
+    piso_bgr = cv2.cvtColor(piso, cv2.COLOR_GRAY2BGR)
+    l_piso = cv2.GaussianBlur(cv2.cvtColor(piso_bgr, cv2.COLOR_BGR2LAB)[:, :, 0], (0, 0), 1.5)
+    excl_piso, *_ = calcular_mascara_exclusion(piso_bgr, l_piso, cfg)
+    pct_piso = 100.0 * np.count_nonzero(excl_piso) / excl_piso.size
+    total += 1
+    aprobados += resultado("pavimento_iluminado_no_excluido", pct_piso < 5.0, f"{pct_piso:.2f} %")
+
+    # Sombra junto a una copa grande no cuenta como falla; un tramo oscuro lejos si.
+    t_sombra = np.zeros((300, 400), dtype=np.uint8)
+    t_sombra[:, :] = 255
+    excl_sombra = np.zeros_like(t_sombra)
+    cv2.circle(excl_sombra, (100, 150), 50, 255, -1)
+    t_sombra[excl_sombra > 0] = 0
+    niveles_sombra = np.full_like(t_sombra, 2)
+    niveles_sombra[excl_sombra > 0] = 0
+    cv2.circle(niveles_sombra, (100, 150), 56, 0, 6)       # anillo de sombra pegado a la copa
+    niveles_sombra[100:200, 330:380] = 0                   # tramo apagado lejos de arboles
+    sombra = calcular_sombra_oclusion(t_sombra, excl_sombra, niveles_sombra, cfg)
+    total += 1
+    aprobados += resultado(
+        "sombra_de_copa",
+        sombra[150, 153] > 0 and np.count_nonzero(sombra[100:200, 330:380]) == 0,
+        f"{np.count_nonzero(sombra)} px de sombra",
+    )
+
     grande = np.zeros((1800, 2200, 3), dtype=np.uint8)
     preparada, factor, advertencias = preparar_imagen(grande, cfg)
     total += 1
@@ -240,6 +306,17 @@ def main():
         ejes[2].fill_between(range(256), datos["hist"])
         figura.canvas.draw() if hasattr(figura.canvas, "draw") else None
         ui_ok, detalle = len(datos["hist"]) == 256, "paneles dibujados"
+        # Panel 5: un tramo transitable oscuro se pinta rojo, no verde.
+        from alumbrado.ui.tema import ZONAS_LUZ
+        o = r.imagenes_intermedias
+        evaluable = o["transitable_evaluable"] > 0
+        colores = {clave: rgb for clave, rgb, _ in ZONAS_LUZ}
+        for nivel, clave in ((0, "oscuro"), (1, "tenue")):
+            pos = np.argwhere(evaluable & (o["niveles"] == nivel))
+            if len(pos):
+                fila, col = pos[0]
+                if tuple(datos["paneles"][4][fila, col]) != colores[clave]:
+                    ui_ok, detalle = False, f"pixel {clave} mal coloreado"
     except Exception as error:  # pragma: no cover
         ui_ok, detalle = False, repr(error)
     total += 1

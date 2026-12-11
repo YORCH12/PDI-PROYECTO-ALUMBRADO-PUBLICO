@@ -34,6 +34,9 @@ class PipelineConfig:
     excentricidad_max: float = 0.95
     contraste_local_min: float = 5.0
     prominencia_minima: float = 8.0
+    # Candidato rodeado de exclusion (copa) en >= esta fraccion de su anillo: se descarta.
+    candidato_anillo_px_ref: float = 4.0
+    candidato_anillo_excluido_max: float = 0.5
 
     # Exclusion natural.
     exclusion_umbral: float = 1.35
@@ -47,6 +50,8 @@ class PipelineConfig:
     verde_hue_max: float = 95
     verde_variacion_min: float = 8.0
     techo_oscuridad_max: float = 70.0
+    # L a partir de la cual un pixel no verde se considera piso iluminado.
+    exclusion_l_iluminada: float = 110.0
     techo_varianza_max: float = 12.0
     hueco_area_min_px_ref: int = 40
     hueco_cierre_base: int = 5
@@ -57,12 +62,19 @@ class PipelineConfig:
     transitable_saturacion_max: float = 55.0
     transitable_luminancia_min: float = 35.0
     transitable_luminancia_max: float = 220.0
+    # Sombra de las copas sobre lo transitable (no cuenta como falla). 0 la desactiva.
+    sombra_distancia_px_ref: float = 8.0
+    sombra_apertura_px_ref: float = 8.0
+    sombra_copa_area_min_pct: float = 0.3
 
     # Decision por cobertura transitables.
     cobertura_oscura_adecuada_pct: float = 10.0
     cobertura_oscura_parcial_pct: float = 25.0
     cv_parcial: float = 35.0
     hueco_max_pct: float = 5.0
+    # Indice de riesgo (oscuro + 0.55 * tenue, % de lo transitable evaluable).
+    indice_riesgo_adecuado_max: float = 25.0
+    indice_riesgo_parcial_max: float = 40.0
 
 
 CSV_COLUMNS = [
@@ -87,6 +99,7 @@ CSV_COLUMNS = [
     "espaciamiento_promedio_luminarias",
     "coeficiente_variacion_luminancia",
     "porcentaje_zonas_excluidas",
+    "porcentaje_sombra_oclusion",
     "umbral_oscuro",
     "umbral_tenue",
     "nivel_riesgo",

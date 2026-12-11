@@ -167,12 +167,15 @@ def decidir_estado(
     )
     uniformidad_ventanas = float(metricas.get("uniformidad_ventanas", 0.0))
     distancia_max = float(metricas.get("distancia_max_luminaria_px", 0.0))
+    # Oscuro + 0.55 * tenue: sin esto, una zona mayormente tenue pasaba como adecuada.
+    indice_riesgo = float(metricas.get("indice_riesgo", pct_oscuro))
     if pct_transitable <= 0:
         return "INDETERMINADO"
     if candidatos_num == 0 and pct_oscuro >= cfg.cobertura_oscura_parcial_pct:
         return "FALLA_ALUMBRADO_DETECTADA"
     if (
         pct_oscuro <= cfg.cobertura_oscura_adecuada_pct
+        and indice_riesgo <= cfg.indice_riesgo_adecuado_max
         and candidatos_num >= 3
         and uniformidad_ventanas <= cfg.uniforme_ventana_oscuro_pct
         and distancia_max <= cfg.distancia_max_luminaria_px
@@ -180,6 +183,7 @@ def decidir_estado(
         return "ILUMINACION_ADECUADA"
     if (
         pct_oscuro <= cfg.cobertura_oscura_parcial_pct
+        and indice_riesgo <= cfg.indice_riesgo_parcial_max
         and (
             cv <= cfg.cv_parcial
             or uniformidad_ventanas <= cfg.uniforme_ventana_oscuro_pct

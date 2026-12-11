@@ -261,29 +261,70 @@ def _en_exclusion(exclusion: np.ndarray, x: float, y: float) -> bool:
     return bool(exclusion[fila, col] > 0)
 
 
+def _fraccion_anillo_excluido(
+    etiquetas: np.ndarray,
+    stats: np.ndarray,
+    etiqueta: int,
+    exclusion: np.ndarray,
+    radio: int,
+) -> float:
+    """Fraccion del anillo de `radio` px alrededor del componente que cae en exclusion."""
+    x, y, w, h = (int(v) for v in stats[etiqueta, :4])
+    alto, ancho = etiquetas.shape[:2]
+    x0, y0 = max(0, x - radio - 1), max(0, y - radio - 1)
+    x1, y1 = min(ancho, x + w + radio + 1), min(alto, y + h + radio + 1)
+    blob = (etiquetas[y0:y1, x0:x1] == etiqueta).astype(np.uint8)
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radio + 1, 2 * radio + 1))
+    anillo = (cv2.dilate(blob, kernel) > 0) & (blob == 0)
+    total = int(np.count_nonzero(anillo))
+    if total == 0:
+        return 0.0
+    return float(np.count_nonzero(anillo & (exclusion[y0:y1, x0:x1] > 0))) / total
+
+
 def separar_candidatos_por_exclusion(
     mascara: np.ndarray,
     candidatos: list,
     exclusion: np.ndarray,
+    anillo_px: int = 0,
+    anillo_fraccion_max: float = 1.0,
 ) -> tuple[np.ndarray, list, np.ndarray]:
-    """Descarta candidatos cuyo centroide cae en vegetacion/techos excluidos.
+    """Descarta candidatos sobre vegetacion/techos excluidos.
 
-    Devuelve (mascara_validos, lista_validos, mascara_descartados). Un brillo
-    sobre una copa de arbol o un techo no cuenta como luminaria.
+    Un candidato se descarta si su centroide cae en la exclusion o, con
+    `anillo_px` > 0, si al menos `anillo_fraccion_max` de su contorno inmediato
+    es exclusion: un brillo rodeado de copa es follaje o suelo iluminado visto
+    entre las hojas, no la cabeza de una luminaria.
+
+    Devuelve (mascara_validos, lista_validos, mascara_descartados).
     """
     if mascara is None or mascara.size == 0 or exclusion is None or exclusion.size == 0:
         vacia = np.zeros_like(mascara) if mascara is not None else np.zeros((0, 0), np.uint8)
         return vacia, list(candidatos or []), vacia
     binaria = np.where(mascara > 0, 255, 0).astype(np.uint8)
-    num, etiquetas, _, centroides = cv2.connectedComponentsWithStats(binaria, connectivity=8)
-    conservar = [
-        etiqueta for etiqueta in range(1, num)
-        if not _en_exclusion(exclusion, centroides[etiqueta, 0], centroides[etiqueta, 1])
-    ]
+    num, etiquetas, stats, centroides = cv2.connectedComponentsWithStats(binaria, connectivity=8)
+
+    def descartar(etiqueta: int) -> bool:
+        if _en_exclusion(exclusion, centroides[etiqueta, 0], centroides[etiqueta, 1]):
+            return True
+        return anillo_px > 0 and _fraccion_anillo_excluido(
+            etiquetas, stats, etiqueta, exclusion, anillo_px
+        ) >= anillo_fraccion_max
+
+    conservar = [etiqueta for etiqueta in range(1, num) if not descartar(etiqueta)]
     validos = np.where(np.isin(etiquetas, conservar), 255, 0).astype(np.uint8)
     descartados = np.where((binaria > 0) & (validos == 0), 255, 0).astype(np.uint8)
-    lista = [
-        c for c in (candidatos or [])
-        if not _en_exclusion(exclusion, *c.get("centroide", (0.0, 0.0)))
-    ]
+
+    # La lista de candidatos se empata con el componente de centroide mas cercano.
+    conservar_set = set(conservar)
+    lista = []
+    for c in candidatos or []:
+        cx, cy = c.get("centroide", (0.0, 0.0))
+        if num <= 1:
+            if not _en_exclusion(exclusion, cx, cy):
+                lista.append(c)
+            continue
+        distancias = np.hypot(centroides[1:, 0] - cx, centroides[1:, 1] - cy)
+        if int(np.argmin(distancias)) + 1 in conservar_set:
+            lista.append(c)
     return validos, lista, descartados
