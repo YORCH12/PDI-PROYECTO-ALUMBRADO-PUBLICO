@@ -15,6 +15,12 @@ class PipelineConfig:
     # Imagen menor que este lado se procesa sin ampliarla y se marca como reducida.
     min_lado: int = 32
 
+    # Ruido impulsivo: pixeles extremos (negro/blanco) que ademas difieren de su
+    # mediana 3x3. El cielo negro y las lamparas saturadas no cuentan porque
+    # forman regiones, no puntos aislados.
+    ruido_impulsivo_salto: int = 100
+    ruido_impulsivo_fraccion_max: float = 0.005
+
     # Suavizado.
     sigma_base: float = 1.5
 
@@ -66,6 +72,13 @@ class PipelineConfig:
     sombra_distancia_px_ref: float = 8.0
     sombra_apertura_px_ref: float = 8.0
     sombra_copa_area_min_pct: float = 0.3
+
+    # Textura GLCM de la zona transitable (niveles de gris cuantizados).
+    glcm_niveles: int = 16
+
+    # Con menos zona transitable que esto (% de la imagen) se avisa que el
+    # estado es poco confiable y conviene dibujar una ROI.
+    transitable_min_aviso_pct: float = 10.0
 
     # Decision por cobertura transitables.
     cobertura_oscura_adecuada_pct: float = 10.0

@@ -5,11 +5,26 @@ import numpy as np
 from .config import PipelineConfig
 
 
+def diagnosticar_ruido(bgr: np.ndarray, cfg: PipelineConfig) -> tuple[bool, float]:
+    """Detecta ruido sal y pimienta. Devuelve (hay_ruido, fraccion_de_impulsos)."""
+    if bgr is None or bgr.size == 0:
+        return False, 0.0
+    gris = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    extremos = (gris <= 1) | (gris >= 254)
+    aislados = cv2.absdiff(gris, cv2.medianBlur(gris, 3)) > cfg.ruido_impulsivo_salto
+    fraccion = float(np.count_nonzero(extremos & aislados)) / float(gris.size)
+    return fraccion > cfg.ruido_impulsivo_fraccion_max, fraccion
+
+
 def calcular_luminancia_absoluta(
     bgr: np.ndarray,
     cfg: PipelineConfig,
+    mediana: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
-    """Calcula canal L CIELAB original y suavizado, sin normalizar por fondo."""
+    """Calcula canal L CIELAB original y suavizado, sin normalizar por fondo.
+
+    Con `mediana` (ruido sal y pimienta) se aplica mediana 5x5 antes del Gaussiano.
+    """
     if bgr is None or bgr.size == 0 or bgr.ndim != 3:
         vacia = np.zeros((0, 0), dtype=np.uint8)
         return vacia, vacia, vacia, 0.0
@@ -21,7 +36,8 @@ def calcular_luminancia_absoluta(
     escala_area = np.sqrt(float(alto * ancho) / float(cfg.h0 * cfg.w0))
     escala_area = max(escala_area, 0.25)
     sigma = cfg.sigma_base * escala_area
-    l_suavizado = cv2.GaussianBlur(l_original, (0, 0), sigmaX=sigma, sigmaY=sigma)
+    base = cv2.medianBlur(l_original, 5) if mediana else l_original
+    l_suavizado = cv2.GaussianBlur(base, (0, 0), sigmaX=sigma, sigmaY=sigma)
     l_suavizado = np.clip(l_suavizado, 0, 255).astype(np.uint8)
 
     mapa_calor = cv2.applyColorMap(l_suavizado, cv2.COLORMAP_INFERNO)

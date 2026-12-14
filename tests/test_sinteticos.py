@@ -291,6 +291,36 @@ def main():
             "lectura ok",
         )
 
+    # Ruido: cielo negro y lamparas saturadas no son sal y pimienta; puntos aislados si.
+    from alumbrado.luminancia import diagnosticar_ruido
+    limpia = np.zeros((200, 200, 3), dtype=np.uint8)
+    cv2.circle(limpia, (100, 100), 20, (255, 255, 255), -1)
+    sucia = np.full((200, 200, 3), 120, dtype=np.uint8)
+    azar = np.random.default_rng(5).random((200, 200))
+    sucia[azar < 0.02] = 0
+    sucia[azar > 0.98] = 255
+    total += 1
+    aprobados += resultado(
+        "ruido_sal_pimienta",
+        not diagnosticar_ruido(limpia, cfg)[0] and diagnosticar_ruido(sucia, cfg)[0]
+        and procesar_imagen(sucia, "sucia", cfg).metricas["diagnostico_ruido"].startswith("Sal"),
+        f"{diagnosticar_ruido(sucia, cfg)[1]:.4f}",
+    )
+
+    # GLCM: zona uniforme -> contraste 0 y homogeneidad 1; sin mascara -> sin dato.
+    from alumbrado.evaluacion import calcular_glcm
+    plano = np.full((20, 20), 100, dtype=np.uint8)
+    glcm_plano = calcular_glcm(plano, np.full_like(plano, 255))
+    franjas = plano.copy()
+    franjas[:, ::2] = 200
+    total += 1
+    aprobados += resultado(
+        "glcm",
+        glcm_plano == (0.0, 1.0) and calcular_glcm(franjas, np.full_like(plano, 255))[0] > 0
+        and calcular_glcm(plano, np.zeros_like(plano)) == (None, None),
+        str(glcm_plano),
+    )
+
     # --- UI: los paneles se pueden construir y dibujar sin errores ---
     try:
         import matplotlib

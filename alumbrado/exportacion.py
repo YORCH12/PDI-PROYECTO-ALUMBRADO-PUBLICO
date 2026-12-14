@@ -26,7 +26,7 @@ def construir_vector(
 ) -> dict:
     """Arma la fila del CSV a partir de un ResultadoPipeline.
 
-    Columnas que el pipeline v2 no calcula (diagnostico_ruido, GLCM) se dejan
+    Las columnas sin dato (p. ej. GLCM cuando no hay zona transitable) se dejan
     vacias en lugar de escribir 0.0, para no presentar un valor falso.
     """
     m = resultado.metricas
@@ -43,7 +43,7 @@ def construir_vector(
 
     vector = {
         "imagen": resultado.nombre,
-        "diagnostico_ruido": "",
+        "diagnostico_ruido": m.get("diagnostico_ruido", ""),
         "umbral_otsu": "/".join(str(int(u)) for u in otsu_crudos),
         "candidatos_luminaria": m.get("candidatos_validos_num", 0),
         # Los candidatos finales ya pasaron circularidad/excentricidad/contraste.
@@ -54,8 +54,8 @@ def construir_vector(
         "perimetro_promedio": _promedio(candidatos, "perimetro"),
         "circularidad_promedio": _promedio(candidatos, "circularidad"),
         "excentricidad_promedio": _promedio(candidatos, "excentricidad"),
-        "glcm_contraste": "",
-        "glcm_homogeneidad": "",
+        "glcm_contraste": "" if m.get("glcm_contraste") is None else m["glcm_contraste"],
+        "glcm_homogeneidad": "" if m.get("glcm_homogeneidad") is None else m["glcm_homogeneidad"],
         "estado_alumbrado": resultado.estado,
         "porcentaje_zona_transitable": m.get("porcentaje_zona_transitable", 0.0),
         "porcentaje_area_oscura_transitable": pct_oscuro,

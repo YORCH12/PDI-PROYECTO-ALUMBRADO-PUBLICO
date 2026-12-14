@@ -28,7 +28,9 @@ Respaldo completo previo a los cambios: `../PROYECTO_respaldo_antes_reorganizar_
 4. **Interfaz real.** Con Tk 9.1 se ejecutó el flujo completo sobre la ventana real: agregar carpeta e imagen, archivo inexistente, ROI por clics, diagnosticar todas, resumen, exportar CSV y mapas, restaurar, quitar y limpiar. Solo se sustituyeron los cuadros de diálogo.
 5. **v1 archivada.** Reproduce exactamente `baseline_v1.csv`.
 
-## 4. Resultados actuales (`python main.py lote`)
+## 4. Resultados al 9 de diciembre (`python main.py lote`)
+
+> Cifras históricas. Los resultados vigentes están en `resultados/resultados.csv`: arboles PARCIAL, edificio FALLA y rail FALLA (ver pasos 13 y 14 de la bitácora).
 
 | Foto | Luminarias (válidas / top-hat) | Transitable | Oscuro | Índice de riesgo | Estado | Tiempo |
 |---|---:|---:|---:|---:|---|---:|
@@ -68,4 +70,4 @@ Respaldo completo previo a los cambios: `../PROYECTO_respaldo_antes_reorganizar_
 
 1. **Calibración con verdad de campo.** `arboles` sale ADECUADA con solo 5.47 % de zona transitable, porque la exclusión quita el 47 % de la imagen. Para corregirlo se necesitan fotos etiquetadas (calle real y luminarias reales). Mientras tanto, la ROI de la interfaz permite fijar la calle a mano.
 2. **Exclusión.** El umbral de exclusión (1.35) pesa más en el estado que los propios umbrales de decisión.
-3. **Columnas sin cálculo en v2:** `diagnostico_ruido` y las de GLCM quedan vacías en el CSV. Hay que implementarlas o retirarlas de `CSV_COLUMNS`, según lo que pida la entrega.
+3. ~~**Columnas sin cálculo en v2:** `diagnostico_ruido` y GLCM.~~ Resuelto (paso 14 de la bitácora).

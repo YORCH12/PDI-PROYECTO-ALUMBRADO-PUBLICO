@@ -197,7 +197,7 @@ python main.py imagenes/       # ventana con las fotos ya cargadas
 - **Resumen:** tabla con todas las fotos. Doble clic abre una.
 - **Etapas:** los 6 pasos visuales, desde la original hasta las luminarias.
 - **Mapa de riesgo:** la foto con las zonas peligrosas marcadas y su leyenda.
-- **Características:** los 29 datos que se exportan al CSV.
+- **Características:** los 30 datos que se exportan al CSV.
 
 **4. Si la calle detectada no es correcta (ROI)**
 
@@ -284,3 +284,14 @@ Deja el CSV en `resultados/resultados.csv` y los mapas en `resultados/mapas_ries
   - La luz cálida saturada sigue fuera de la zona transitable automática (arboles: solo 5.6 % transitable).
   - Los umbrales siguen sin calibrarse con verdad de campo.
 - **Manual:** en el README cambiaron la descripción del panel 5, el número de columnas (30) y el criterio de «adecuada». La copia del Paso 12 refleja el manual anterior.
+
+## Paso 14 — Columnas faltantes del CSV, aviso de zona pequeña y CSV vigente
+
+- **Columnas que salían vacías:**
+  - `diagnostico_ruido`: se cuentan los píxeles extremos (≤ 1 o ≥ 254) que además difieren más de 100 niveles de su mediana 3×3. Con más del 0.5 % se declara sal y pimienta y se aplica mediana 5×5 a L antes del Gaussiano. A diferencia de la v1, el cielo negro y las lámparas saturadas no cuentan como ruido.
+  - `glcm_contraste` y `glcm_homogeneidad`: misma definición que la v1 (16 niveles, d = 1, 0°, simétrica), ahora sobre la zona transitable evaluable. Si no hay zona, quedan vacías. No son comparables con los valores de la v1, que se medían sobre la máscara de Otsu.
+- **Aviso de zona pequeña:** con menos del 10 % de la imagen como zona evaluable se agrega `zona_transitable_pequena_dibuja_ROI` (visible en la interfaz y en el lote). No cambia el estado. Los umbrales de decisión siguen sin calibrar.
+- **CSV:** `resultados/resultados.csv` se regeneró; el anterior tenía 29 columnas y el lote lo rechazaba.
+- **Resultado:** estados y métricas sin cambios en arboles (PARCIAL, con aviso), edificio (FALLA) y rail (FALLA). Ninguna de las tres activa el filtro de mediana.
+- **Pruebas:** 28/28 PASS (nuevas: `ruido_sal_pimienta` y `glcm`).
+- **Fotos del paso 13:** `Eq5_Img04`, `05` y `06` se agregaron a `imagenes/`. El lote reproduce las cifras «después» de `comparacion_antes_despues.csv`. `arboles`, `edificio` y `rail` son las mismas fotos que `Eq5_Img02`, `01` y `03` (idénticas byte por byte), por lo que no se duplicaron.

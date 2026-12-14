@@ -57,6 +57,8 @@ def ejecutar_lote(
         guardar_imagen(os.path.join(carpeta_salida, nombre_salida), salida)
         logger.info("%s -> %s (%.1f s)", resultado.nombre, resultado.estado,
                     resultado.tiempos.get("total", 0.0))
+        if resultado.advertencias:
+            logger.warning("  avisos: %s", ", ".join(resultado.advertencias))
 
     if filas:
         agregar_filas_csv(archivo_csv, filas)

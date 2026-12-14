@@ -152,6 +152,27 @@ def calcular_metricas_falla(
     }
 
 
+def calcular_glcm(gris: np.ndarray, mascara: np.ndarray, niveles: int = 16):
+    """Contraste y homogeneidad GLCM (d=1, 0 grados, simetrica) dentro de la mascara.
+
+    Devuelve (None, None) si no hay ningun par de pixeles vecinos en la mascara.
+    """
+    if gris is None or mascara is None or gris.size == 0 or mascara.shape != gris.shape:
+        return None, None
+    pares = (mascara[:, :-1] > 0) & (mascara[:, 1:] > 0)
+    if not np.any(pares):
+        return None, None
+    q = np.clip(gris.astype(np.int32) * niveles // 256, 0, niveles - 1)
+    codigos = q[:, :-1][pares] * niveles + q[:, 1:][pares]
+    glcm = np.bincount(codigos, minlength=niveles * niveles).reshape(niveles, niveles).astype(np.float64)
+    glcm += glcm.T
+    p = glcm / glcm.sum()
+    i, j = np.indices(p.shape)
+    contraste = float(np.sum(p * (i - j) ** 2))
+    homogeneidad = float(np.sum(p / (1.0 + np.abs(i - j))))
+    return round(contraste, 4), round(homogeneidad, 4)
+
+
 def decidir_estado(
     metricas: dict,
     candidatos_num: int,

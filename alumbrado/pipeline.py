@@ -11,9 +11,18 @@ from .deteccion import (
     refinar_candidatos_watershed,
     separar_candidatos_por_exclusion,
 )
-from .evaluacion import calcular_metricas_falla, crear_mapa_riesgo, decidir_estado
+from .evaluacion import (
+    calcular_glcm,
+    calcular_metricas_falla,
+    crear_mapa_riesgo,
+    decidir_estado,
+)
 from .io_imagen import leer_imagen, preparar_imagen
-from .luminancia import calcular_luminancia_absoluta, cuantizar_luminancia
+from .luminancia import (
+    calcular_luminancia_absoluta,
+    cuantizar_luminancia,
+    diagnosticar_ruido,
+)
 from .zonas import (
     calcular_mascara_exclusion,
     calcular_mascara_transitable,
@@ -64,7 +73,10 @@ def procesar_imagen(
 
     # 1. Luminancia y niveles de luz.
     t0 = time.perf_counter()
-    l_original, l_suavizado, mapa_calor, sigma_real = calcular_luminancia_absoluta(bgr, cfg)
+    hay_impulsos, fraccion_impulsos = diagnosticar_ruido(bgr, cfg)
+    l_original, l_suavizado, mapa_calor, sigma_real = calcular_luminancia_absoluta(
+        bgr, cfg, mediana=hay_impulsos
+    )
     niveles, umbrales, detalles_niveles = cuantizar_luminancia(l_suavizado, cfg)
     tiempos["luminancia"] = time.perf_counter() - t0
 
@@ -105,6 +117,10 @@ def procesar_imagen(
         estado = "INDETERMINADO"  # demasiado pequena para un diagnostico fiable
     else:
         estado = decidir_estado(metricas_falla, len(candidatos_validos), cfg)
+    glcm_contraste, glcm_homogeneidad = calcular_glcm(l_original, evaluable, cfg.glcm_niveles)
+    pct_evaluable = 100.0 * np.count_nonzero(evaluable) / float(evaluable.size)
+    if pct_evaluable < cfg.transitable_min_aviso_pct:
+        advertencias.append("zona_transitable_pequena_dibuja_ROI")
     riesgo, riesgo_mapa = crear_mapa_riesgo(bgr, l_suavizado, evaluable, exclusion, niveles)
     tiempos["evaluacion"] = time.perf_counter() - t0
 
@@ -142,6 +158,13 @@ def procesar_imagen(
     metricas = {
         "factor_escala": factor,
         "sigma_real": sigma_real,
+        "diagnostico_ruido": (
+            "Sal y pimienta (mediana 5x5 + Gaussiano)" if hay_impulsos
+            else "Sin ruido impulsivo (Gaussiano)"
+        ),
+        "fraccion_impulsos": round(fraccion_impulsos, 6),
+        "glcm_contraste": glcm_contraste,
+        "glcm_homogeneidad": glcm_homogeneidad,
         "l_min": int(l_original.min()),
         "l_max": int(l_original.max()),
         "umbrales_niveles": umbrales,

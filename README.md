@@ -13,7 +13,9 @@ Analiza fotos nocturnas de calles y diagnostica si el alumbrado público funcion
    - **Iluminación parcial:** hay zonas oscuras o tenues, pero sin huecos grandes.
    - **Falla de alumbrado:** mucha zona oscura, huecos grandes o tramos sin luminaria.
    - **Indeterminado:** no encontró calle, o la imagen es demasiado pequeña.
-4. Genera un **mapa de riesgo**, que pinta lo oscuro y lo tenue sobre la foto, y un **vector de características** (30 datos) que se guarda en CSV.
+4. Genera un **mapa de riesgo**, que pinta lo oscuro y lo tenue sobre la foto, y un **vector de características** (30 datos) que se guarda en CSV. Incluye el diagnóstico de ruido y el contraste y la homogeneidad GLCM de la zona transitable.
+
+Si la zona transitable detectada ocupa menos del 10 % de la imagen, muestra el aviso `zona_transitable_pequena_dibuja_ROI`: el estado es poco confiable y conviene marcar la calle a mano.
 
 ## Instalación
 
@@ -161,12 +163,12 @@ Al dibujar o borrar una ROI, el diagnóstico anterior de esa foto se descarta, p
 | Paso | Qué hace | Técnica | Módulo |
 |---|---|---|---|
 | 1. Entrada | Valida la imagen, la convierte a BGR uint8 y la reduce si mide más de 1600 px | Conversión de espacio de color, redimensionado | `io_imagen` |
-| 2. Luminancia | Extrae el brillo real de cada píxel y lo suaviza | Canal L de CIELAB, filtro gaussiano | `luminancia` |
+| 2. Luminancia | Extrae el brillo real de cada píxel y lo suaviza. Si detecta ruido sal y pimienta (píxeles extremos aislados en más del 0.5 % de la imagen), aplica antes una mediana | Canal L de CIELAB, mediana 5×5, filtro gaussiano | `luminancia` |
 | 3. Niveles de luz | Divide el brillo en oscuro, tenue, adecuado y sobreexpuesto | Otsu multinivel (3 umbrales) combinado con anclas fijas | `luminancia` |
 | 4. Zonas excluidas | Quita árboles y techos, que son oscuros de forma natural. Un píxel con L ≥ 110 que no es claramente verde es piso iluminado y nunca se excluye | Color verde (LAB/HSV), textura, homogeneidad, líneas de Hough | `zonas` |
 | 5. Zona transitable | Encuentra calles y banquetas, o usa la ROI dibujada. Separa la sombra de las copas (franja oscura o tenue pegada a un árbol), que no cuenta como falla | Baja saturación, cierre morfológico, bordes de Canny; apertura y dilatación para la sombra | `zonas` |
 | 6. Luminarias | Detecta focos de luz y descarta los que caen en zonas excluidas o están rodeados de copa (≥ 50 % de su contorno) | White top-hat, componentes conexas, filtros de forma, watershed | `deteccion` |
-| 7. Evaluación | Mide % oscuro, huecos oscuros, uniformidad, CV y distancia a la luminaria más cercana | Componentes conexas, transformada de distancia | `evaluacion` |
+| 7. Evaluación | Mide % oscuro, huecos oscuros, uniformidad, CV, distancia a la luminaria más cercana y textura de la zona transitable | Componentes conexas, transformada de distancia, GLCM (16 niveles, d = 1, 0°) | `evaluacion` |
 | 8. Decisión | Compara las medidas (incluido el índice de riesgo, que suma lo tenue) con los umbrales y asigna el estado | Reglas configurables en `config.py` | `evaluacion` |
 | 9. Salida | Mapa de riesgo, índice de riesgo (% oscuro + 0.55 · % tenue) y fila del CSV | | `evaluacion`, `exportacion` |
 
