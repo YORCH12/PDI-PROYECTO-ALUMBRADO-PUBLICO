@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 
-NOMBRES = ("arboles.jpg", "edificio.jpg", "rail.jpg", "cuadradono.jpeg")
+NOMBRES = ("Eq5_Img02.jpg", "Eq5_Img01.jpg", "Eq5_Img03.jpg", "cuadradono.jpeg")
 AREA_MINIMA = 100
 _AQUI = os.path.dirname(os.path.abspath(__file__))
 CARPETA_SALIDA = os.path.join(_AQUI, "diagnostico")

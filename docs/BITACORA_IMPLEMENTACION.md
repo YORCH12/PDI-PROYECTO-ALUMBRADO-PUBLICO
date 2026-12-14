@@ -294,4 +294,4 @@ Deja el CSV en `resultados/resultados.csv` y los mapas en `resultados/mapas_ries
 - **CSV:** `resultados/resultados.csv` se regeneró; el anterior tenía 29 columnas y el lote lo rechazaba.
 - **Resultado:** estados y métricas sin cambios en arboles (PARCIAL, con aviso), edificio (FALLA) y rail (FALLA). Ninguna de las tres activa el filtro de mediana.
 - **Pruebas:** 28/28 PASS (nuevas: `ruido_sal_pimienta` y `glcm`).
-- **Fotos del paso 13:** `Eq5_Img04`, `05` y `06` se agregaron a `imagenes/`. El lote reproduce las cifras «después» de `comparacion_antes_despues.csv`. `arboles`, `edificio` y `rail` son las mismas fotos que `Eq5_Img02`, `01` y `03` (idénticas byte por byte), por lo que no se duplicaron.
+- **Nombres de las fotos:** `imagenes/` usa los nombres originales `Eq5_Img01` a `Eq5_Img06`. En las secciones anteriores y en `evidencia/`, `edificio` es `Eq5_Img01`, `arboles` es `Eq5_Img02` y `rail` es `Eq5_Img03`. El lote reproduce las cifras «después» de `comparacion_antes_despues.csv`.
