@@ -154,6 +154,7 @@ Al dibujar o borrar una ROI, el diagnóstico anterior de esa foto se descarta, p
 ├── imagenes/               Fotos de prueba (prueba_minima/: 72×40, fuera de calibración)
 ├── resultados/             CSV y mapas generados por el lote
 ├── docs/                   Bitácora e informe de auditoría
+├── prompts/                Prompts maestro usados para construir el proyecto
 ├── evidencia/              Evidencia de los puntos de control del desarrollo
 └── versiones_anteriores/v1 Versión 1 original (independiente)
 ```
