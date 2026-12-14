@@ -153,13 +153,17 @@ Al dibujar o borrar una ROI, el diagnóstico anterior de esa foto se descarta, p
 ├── tests/test_sinteticos.py
 ├── imagenes/               Fotos de prueba (prueba_minima/: 72×40, fuera de calibración)
 ├── resultados/             CSV y mapas generados por el lote
-├── docs/                   Bitácora e informe de auditoría
+├── docs/                   Bitácora, informe de auditoría y diagrama de flujo
 ├── prompts/                Prompts maestro usados para construir el proyecto
 ├── evidencia/              Evidencia de los puntos de control del desarrollo
 └── versiones_anteriores/v1 Versión 1 original (independiente)
 ```
 
 ## Procedimiento (pipeline)
+
+![Diagrama de flujo del pipeline](docs/diagrama_flujo_pipeline.jpeg)
+
+El diagrama resume el flujo principal. La mediana ante ruido sal y pimienta, la textura GLCM y el aviso de zona transitable pequeña se describen en la tabla y en «Qué hace».
 
 | Paso | Qué hace | Técnica | Módulo |
 |---|---|---|---|
